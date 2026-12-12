@@ -257,7 +257,7 @@ select.in{appearance:none;-webkit-appearance:none}
 <script>
 {
 'use strict';
-const APP_VER='3.3.1', DATA_VER=3, KEY='wlog.data';
+const APP_VER='3.3.2', DATA_VER=3, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#c0392b','등':'#2e7d4f','어깨':'#c77a14','하체':'#2f5fa8','팔':'#7d4fa8','코어':'#9c7b12','기타':'#555555','유산소':'#b8456a'};
@@ -879,16 +879,21 @@ function releaseWake(){try{wake&&wake.release()}catch(e){}wake=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){requestWake();tick()}});
 
 /* ---------- 구글 드라이브 ---------- */
-const DRIVE_FILE='운동기록_백업.json';let gTC=null,gTok=null,gExp=0;
+const DRIVE_FILE='운동기록_백업.json';let gTC=null,gTok=null,gExp=0,gAct='driveUp';
+const REDIR=location.origin+location.pathname.replace(/index\.html$/,'');
+try{const t=JSON.parse(sessionStorage.getItem('wlog.tok')||'null');if(t&&t.e>Date.now()){gTok=t.t;gExp=t.e}}catch(e){}
+function gRedirect(act){const id=(S.settings.gClientId||'').trim();location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:id,redirect_uri:REDIR,response_type:'token',scope:'https://www.googleapis.com/auth/drive.file',include_granted_scopes:'true',state:act||'driveUp'})}
+function gFail(e){if(e&&e.redir){confirmBox('이동 방식으로 로그인할까요?',`로그인 창 방식이 이 기기에서 안 돼요. 앱 화면이 구글 로그인으로 넘어갔다가 돌아오는 방식으로 바꿀게요.\n\n구글 클라우드 → OAuth 클라이언트 → 승인된 리디렉션 URI에 아래 주소가 있어야 해요:\n${REDIR}`,'로그인하기',()=>gRedirect(gAct));return}toast(e.message)}
 function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('구글 로그인을 불러오지 못했어요 (미리보기 링크에서는 안 돼요)'));document.head.appendChild(s)})}
 async function driveToken(){if(gTok&&Date.now()<gExp-60000)return gTok;const id=(S.settings.gClientId||'').trim();if(!id)throw new Error('백업 화면에 구글 클라이언트 ID를 먼저 넣어 주세요');
+ if(S.settings.gRedirect){gRedirect(gAct);throw new Error('구글 로그인으로 이동 중…')}
  if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis().catch(()=>{});throw new Error('구글 로그인을 준비하고 있어요. 잠시 후 한 번 더 눌러 주세요')}
  return new Promise((res,rej)=>{let done=false,tm=null;const ok=t=>{if(done)return;done=true;clearTimeout(tm);res(t)},no=m=>{if(done)return;done=true;clearTimeout(tm);rej(new Error(m))};
   if(!gTC||gTC.id!==id){gTC={id,c:google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>gTC.cb&&gTC.cb(r),error_callback:e=>gTC.eb&&gTC.eb(e)})}}
-  gTC.cb=r=>{if(r.error)return no('구글 로그인 실패: '+r.error);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;ok(gTok)};
+  gTC.cb=r=>{if(r.error)return no('구글 로그인 실패: '+r.error);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('wlog.tok',JSON.stringify({t:gTok,e:gExp}))}catch(x){}ok(gTok)};
   gTC.eb=e=>{const ty=e&&e.type;if(ty==='popup_failed_to_open')return no('로그인 창이 차단됐어요. 한 번 더 눌러 주세요 (계속되면 크롬에서 열어 주세요)');
    /* 창이 바로 닫혀도 결과가 조금 늦게 올 수 있어 잠시 기다림 */
-   clearTimeout(tm);tm=setTimeout(()=>no(ty==='popup_closed'?'로그인이 끝나지 않았어요. 다시 눌러 주세요':'구글 로그인 오류 ('+(ty||'unknown')+')'),8000)};
+   clearTimeout(tm);tm=setTimeout(()=>{if(done)return;done=true;const er=new Error('로그인이 끝나지 않았어요');er.redir=true;rej(er)},6000)};
   gTC.c.requestAccessToken()})}
 async function dFetch(url,opt){opt=opt||{};const t=await driveToken();opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});const r=await fetch(url,opt);if(!r.ok)throw new Error('드라이브 오류 ('+r.status+')');return r}
 async function driveFind(){const q=encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);const r=await dFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)`);const j=await r.json();return j.files&&j.files[0]}
@@ -1064,7 +1069,7 @@ const ACT={
  gpType(t){gpDraft.time=$('#gp_time').value;gpDraft.place=$('#gp_place').value;gpDraft.memo=$('#gp_memo').value;gpDraft.type=t.dataset.v;render()},
  golfPlanSave(){const v=gpDraft;S.golfPlans.push({id:uid(),date:v.date,type:v.type,time:$('#gp_time').value,place:$('#gp_place').value.trim(),memo:$('#gp_memo').value.trim()});gpDraft=null;save('golf');closeSheet();toast('골프 예정을 등록했어요')},
  golfPlanDel(t){S.golfPlans=S.golfPlans.filter(g=>g.id!==t.dataset.id);save('golf');render()},
- async golfRefresh(){try{toast('그린노트 기록을 불러오는 중…');await golfFetch();toast(`골프 기록 ${S.golf.rows.length}건을 불러왔어요`);render()}catch(e){S.golfErr=e.message;toast(e.message);render()}},
+ async golfRefresh(){gAct='golfRefresh';try{toast('그린노트 기록을 불러오는 중…');await golfFetch();toast(`골프 기록 ${S.golf.rows.length}건을 불러왔어요`);render()}catch(e){if(e.redir)return gFail(e);S.golfErr=e.message;toast(e.message);render()}},
  copyDay(t){const s=sessOf(t.dataset.sid);if(s)copyText(dayText(s),'운동 기록을 복사했어요')},
  openSess(t){openEntry=null;openSheet(sessSheet(t.dataset.sid))},
  delSess(t){const id=t.dataset.sid;confirmBox('이 기록을 삭제할까요?','삭제하면 되돌릴 수 없어요.','삭제',()=>{S.sessions=S.sessions.filter(x=>x.id!==id);if(S.activeId===id){S.activeId=null;S.timer=null}sheetFn=null;save('del');render()},true)},
@@ -1130,8 +1135,8 @@ const ACT={
  csvDown(){const[f,t]=expRange();downloadFile(`운동기록_${f}_${t}.csv`,csvText(),'text/csv;charset=utf-8','CSV를 저장했어요')},
  csvCopy(){copyText(csvText().replace(/^﻿/,''),'CSV를 복사했어요')},
  sumCopy(){copyText(summaryText(),'요약 텍스트를 복사했어요')},
- async driveUp(){try{toast('드라이브에 백업 중…');await driveBackup();toast('백업과 시트 기록을 마쳤어요');render()}catch(e){toast(e.message)}},
- async driveDown(){try{toast('드라이브에서 불러오는 중…');applyImport(await driveRestore())}catch(e){toast(e.message)}},
+ async driveUp(){gAct='driveUp';try{toast('드라이브에 백업 중…');await driveBackup();toast('백업과 시트 기록을 마쳤어요');render()}catch(e){gFail(e)}},
+ async driveDown(){gAct='driveDown';try{toast('드라이브에서 불러오는 중…');applyImport(await driveRestore())}catch(e){gFail(e)}},
  exportFile(){downloadFile(`운동기록_백업_${today().replace(/-/g,'')}.json`,JSON.stringify(S),'application/json');markBackup()},
  async exportCopy(){await copyText(JSON.stringify(S),'복사했어요. 메모나 드라이브에 붙여 두세요.');S.settings.lastBackup=today();save()},
  importFile(){$('#fileIn').value='';$('#fileIn').click()},importPaste(){openSheet(pasteSheet)},doPaste(){applyImport($('#f_paste').value)},
@@ -1165,6 +1170,10 @@ if(S.activeId)view='today';
 if(S.settings.gClientId)loadGis().catch(()=>{});
 window.__wlog={driveToken:()=>driveToken(),get S(){return S},ACT,render,dayText,summaryText,csvText};
 render();requestWake();
+(()=>{const h=location.hash;if(!/access_token=|error=/.test(h))return;const q=new URLSearchParams(h.slice(1));history.replaceState(null,'',location.pathname+location.search);
+ if(q.get('error')){toast('구글 로그인 실패: '+q.get('error'));return}
+ gTok=q.get('access_token');gExp=Date.now()+(+q.get('expires_in')||3600)*1000;try{sessionStorage.setItem('wlog.tok',JSON.stringify({t:gTok,e:gExp}))}catch(e){}
+ S.settings.gRedirect=true;save();const a=q.get('state');if(['driveUp','driveDown','golfRefresh'].includes(a))setTimeout(()=>ACT[a]({dataset:{}}),300)})();
 }
 </script>
 </body>
