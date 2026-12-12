@@ -257,7 +257,7 @@ select.in{appearance:none;-webkit-appearance:none}
 <script>
 {
 'use strict';
-const APP_VER='3.3.0', DATA_VER=3, KEY='wlog.data';
+const APP_VER='3.3.1', DATA_VER=3, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#c0392b','등':'#2e7d4f','어깨':'#c77a14','하체':'#2f5fa8','팔':'#7d4fa8','코어':'#9c7b12','기타':'#555555','유산소':'#b8456a'};
@@ -879,11 +879,17 @@ function releaseWake(){try{wake&&wake.release()}catch(e){}wake=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){requestWake();tick()}});
 
 /* ---------- 구글 드라이브 ---------- */
-const DRIVE_FILE='운동기록_백업.json';let gTok=null,gExp=0;
+const DRIVE_FILE='운동기록_백업.json';let gTC=null,gTok=null,gExp=0;
 function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('구글 로그인을 불러오지 못했어요 (미리보기 링크에서는 안 돼요)'));document.head.appendChild(s)})}
 async function driveToken(){if(gTok&&Date.now()<gExp-60000)return gTok;const id=(S.settings.gClientId||'').trim();if(!id)throw new Error('백업 화면에 구글 클라이언트 ID를 먼저 넣어 주세요');
  if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis().catch(()=>{});throw new Error('구글 로그인을 준비하고 있어요. 잠시 후 한 번 더 눌러 주세요')}
- return new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error)return rej(new Error('구글 로그인 실패: '+r.error));gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;res(gTok)},error_callback:e=>rej(new Error(e&&e.type==='popup_failed_to_open'?'로그인 창이 차단됐어요. 한 번 더 눌러 주세요 (계속되면 크롬에서 열어 주세요)':'로그인 창을 닫았어요. 다시 눌러 주세요'))});c.requestAccessToken()})}
+ return new Promise((res,rej)=>{let done=false,tm=null;const ok=t=>{if(done)return;done=true;clearTimeout(tm);res(t)},no=m=>{if(done)return;done=true;clearTimeout(tm);rej(new Error(m))};
+  if(!gTC||gTC.id!==id){gTC={id,c:google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>gTC.cb&&gTC.cb(r),error_callback:e=>gTC.eb&&gTC.eb(e)})}}
+  gTC.cb=r=>{if(r.error)return no('구글 로그인 실패: '+r.error);gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;ok(gTok)};
+  gTC.eb=e=>{const ty=e&&e.type;if(ty==='popup_failed_to_open')return no('로그인 창이 차단됐어요. 한 번 더 눌러 주세요 (계속되면 크롬에서 열어 주세요)');
+   /* 창이 바로 닫혀도 결과가 조금 늦게 올 수 있어 잠시 기다림 */
+   clearTimeout(tm);tm=setTimeout(()=>no(ty==='popup_closed'?'로그인이 끝나지 않았어요. 다시 눌러 주세요':'구글 로그인 오류 ('+(ty||'unknown')+')'),8000)};
+  gTC.c.requestAccessToken()})}
 async function dFetch(url,opt){opt=opt||{};const t=await driveToken();opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});const r=await fetch(url,opt);if(!r.ok)throw new Error('드라이브 오류 ('+r.status+')');return r}
 async function driveFind(){const q=encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);const r=await dFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)`);const j=await r.json();return j.files&&j.files[0]}
 async function driveBackup(){const f=await driveFind(),b='wlog'+Date.now(),snap=Object.assign({},S,{dirty:{}});
@@ -1157,7 +1163,7 @@ if('serviceWorker' in navigator)try{navigator.serviceWorker.register('sw.js').ca
 S=loadData();
 if(S.activeId)view='today';
 if(S.settings.gClientId)loadGis().catch(()=>{});
-window.__wlog={get S(){return S},ACT,render,dayText,summaryText,csvText};
+window.__wlog={driveToken:()=>driveToken(),get S(){return S},ACT,render,dayText,summaryText,csvText};
 render();requestWake();
 }
 </script>
