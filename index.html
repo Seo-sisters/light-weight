@@ -301,7 +301,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.1.0', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.2.0', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -337,7 +337,7 @@ const svg=(k,st='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 /* ---------- 데이터 ---------- */
 function blank(){return{version:DATA_VER,places:[{id:'general',name:'범용',kind:'travel',inc:'',memo:'',fixed:true,machines:[]}],exercises:[],sessions:[],plans:[],golfPlans:[],events:[],diet:{rows:[],goals:[],at:''},golf:{rows:[],notes:[],at:''},goals:[],body:[],photoSync:{},dayParts:{},dirty:{},
- settings:{sex:'M',rest:90,inc:2.5,partTh:30,gapDays:7,wake:true,sound:true,vibrate:true,lastPlace:'',lastBackup:'',bodyWeight:'',supps:[],gClientId:'',preAlert:true,notif:false,autoDrive:false,lastDrive:'',driveMod:'',driveParent:'',photoFolder:'',claudeUrl:'',sheetIds:{},lastSheet:''},activeId:null,timer:null}}
+ settings:{sex:'M',rest:90,inc:2.5,partTh:30,gapDays:7,wake:true,sound:true,vibrate:true,lastPlace:'',lastBackup:'',bodyWeight:'',supps:[],gClientId:'',pushUrl:'',preAlert:true,notif:false,autoDrive:false,lastDrive:'',driveMod:'',driveParent:'',photoFolder:'',claudeUrl:'',sheetIds:{},lastSheet:''},activeId:null,timer:null}}
 function migrate(d){
  const b=blank(); if(!d||typeof d!=='object')return b;
  d.settings=Object.assign(b.settings,d.settings||{}); if(!Array.isArray(d.settings.supps))d.settings.supps=[];
@@ -364,7 +364,7 @@ function migrate(d){
 function loadData(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return blank()}
 let S, storageOk=true;
 let DV=0;const MEMO=new Map();function memo(k,f){const c=MEMO.get(k);if(c&&c.v===DV)return c.r;const r=f();MEMO.set(k,{v:DV,r});return r}
-function save(k){DV++;if(k&&S.settings.lastDrive){S.dirty[k]=1}try{localStorage.setItem(KEY,JSON.stringify(S));storageOk=true}catch(e){if(storageOk)toast('기기에 저장하지 못했어요. 백업을 해 주세요.');storageOk=false}}
+function save(k){DV++;if(k&&S.settings.lastDrive){S.dirty[k]=1}try{localStorage.setItem(KEY,JSON.stringify(S));storageOk=true}catch(e){if(storageOk)toast('기기에 저장하지 못했어요. 동기화를 해 주세요.');storageOk=false}}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 /* ---------- 사진 (IndexedDB) ---------- */
 const PH=new Map();let idbP=null;
@@ -531,7 +531,7 @@ function monthCount(){return memo('mc'+calMonth,()=>{const ms=S.sessions.filter(
  wd.forEach(d=>dayParts(d).forEach(p=>{pd[p]=(pd[p]||0)+1}));const gd=new Set(((S.golf&&S.golf.rows)||[]).filter(r=>r.date.slice(0,7)===calMonth&&r.date<=today()).map(r=>r.date));
  return{w:wd.size,g:gd.size,pd}})}
 TOPS.cal=()=>{const[y,m]=calMonth.split('-'),mc=monthCount();
- return `<div class="top"><button style="flex:1;text-align:left" data-act="calSumT"><h1>${y}년 ${+m}월</h1><div class="sub">웨이트 ${mc.w}일${mc.g?` · 골프 ${mc.g}일`:''} ${calSum?'▴':'▾'}</div></button>${modeChip()}
+ return `<div class="top"><button style="flex:1;text-align:left" data-act="calSumT"><h1>${y}년 ${+m}월</h1><div class="sub">웨이트 ${mc.w}일${mc.g?` · 골프 ${mc.g}일`:''} ${calSum?'▴':'▾'}</div></button>${modeChip()}${S.settings.gClientId?`<button class="ib" style="flex-direction:column;min-width:44px;gap:0;color:${!isView()&&dirtyN()?'var(--red)':'var(--ink)'}" data-act="${isView()?'driveDown':'driveUp'}" aria-label="동기화">${svg('ref','width:20px;height:20px')}<span style="font:600 9px var(--b);color:var(--mut)">${S.settings.lastDrive||S.settings.lastPull?hm(isView()?(S.settings.lastPull||S.settings.lastDrive):S.settings.lastDrive):'동기화'}</span></button>`:''}
  <button class="lnk" style="min-height:40px;color:var(--ink)" data-act="calToday">오늘</button><button class="ib" data-act="month" data-d="-1" aria-label="이전 달">${svg('l')}</button><button class="ib" data-act="month" data-d="1" aria-label="다음 달">${svg('r')}</button></div>`};
 function cellChips(ds){const td=today(),L=[];
  dayParts(ds).forEach(p=>L.push(pchip(p)));
@@ -547,7 +547,7 @@ VIEWS.cal=()=>{
   cells+=`<button class="${i%7===0?'sun':''} ${ds===td?'today':''} ${ds===calSel&&!out?'sel':''} ${out?'out':''}" data-act="calSel" data-v="${ds}" aria-label="${ds}">${pr?'<span class="prs">★</span>':''}<span class="n">${d.getDate()}</span>${out?'':cellChips(ds)}</button>`}
  let h='';
  if(calSum){const mc=monthCount();h+=`<div class="calsum">${Object.entries(mc.pd).sort((a,b)=>b[1]-a[1]).map(([p,c])=>`<span>${pchip(p)} ${c}일</span>`).join('')||'<span class="mut">이번 달 기록이 없어요</span>'}${mc.g?`<span>${pchip('골프')} ${mc.g}일</span>`:''}</div>`}
- if(!isView()&&S.settings.lastDrive&&dirtyN())h+=`<button class="alert" data-act="driveUp"><span style="flex:1">아직 백업 안 된 기록이 있어요 <b>(${dirtyN()}건)</b></span><span class="lnk" style="min-height:0">지금 백업</span></button>`;
+ if(!isView()&&S.settings.lastDrive&&dirtyN())h+=`<button class="alert" data-act="driveUp"><span style="flex:1">아직 동기화 안 된 기록이 있어요 <b>(${dirtyN()}건)</b></span><span class="lnk" style="min-height:0">지금 동기화</span></button>`;
  h+=`<div class="dow">${'일월화수목금토'.split('').map((d,i)=>`<span style="${i===0?'color:var(--red)':''}">${d}</span>`).join('')}</div><div class="cal">${cells}</div>`;
  h+=condHTML(condAlerts().filter(a=>a.date!==calSel&&a.workDate!==calSel));
  const gp=partGaps();if(gp.length)h+=`<div class="gaps">${gp.slice(0,4).map(g=>`<span>${pchip(g.p)} ${g.days}일째 쉬는 중</span>`).join('')}</div>`;
@@ -584,7 +584,7 @@ function dayDetail(ds){
   ${vw?'':`<div class="acts" style="margin-top:8px">${ds===td&&!S.activeId?`<button class="btn sm pri" data-act="startPlan" data-sid="${p.id}">이 계획으로 시작</button>`:''}<button class="btn sm" data-act="planEdit" data-sid="${p.id}">편집</button><button class="btn sm" data-act="planMove" data-sid="${p.id}" data-m="move">옮기기</button><button class="btn sm" data-act="planMove" data-sid="${p.id}" data-m="copy">복사</button><button class="lnk g" style="min-height:36px;font-size:13px" data-act="planDel" data-sid="${p.id}">삭제</button></div>`}</div>`}
  for(const r of gl){const ns=((S.golf&&S.golf.notes)||[]).filter(n=>n.id===r.id);
   h+=`<div class="blk2"><div class="hd2"><span class="tagx g">${esc(r.type)}${r.date>td?' 예정':''}</span>${esc(r.place)}<span class="small mut">${esc(r.time)}</span>${r.type!=='연습'&&r.strokes?`<span class="mono" style="margin-left:auto">${esc(r.strokes)}타 ${esc(r.pm)}</span>`:''}</div>${r.memo?`<div class="note">${esc(r.memo)}</div>`:''}${ns.map(n=>`<div class="small" style="margin-top:2px"><b>${esc(n.club)}</b> ${esc(n.feel)}</div>`).join('')}<div class="lbl" style="margin-top:3px">그린노트</div></div>`}
- for(const g of gp){const past=ds<td;h+=`<div class="blk2" ${past?'style="opacity:.6"':''}><div class="hd2"><span class="tagx ${past?'':'g'}">${esc(g.type)} ${past?'· 기록 없음':'예정'}</span>${esc(g.place||'')}<span class="small mut">${esc(g.time||'')}</span>${vw?'':`<span style="margin-left:auto;display:flex;gap:10px">${past?`<button class="lnk" style="font-size:13px" data-act="golfRefresh">그린노트 새로고침</button>`:''}<button class="lnk g" style="font-size:13px" data-act="golfPlanDel" data-id="${g.id}">삭제</button></span>`}</div>${g.memo?`<div class="note">${esc(g.memo)}</div>`:''}${past?'<div class="note">그린노트에서 백업한 뒤 새로고침하면 실제 기록으로 바뀌어요. 지난 지 30일이 넘으면 자동으로 정리돼요.</div>':''}</div>`}
+ for(const g of gp){const past=ds<td;h+=`<div class="blk2" ${past?'style="opacity:.6"':''}><div class="hd2"><span class="tagx ${past?'':'g'}">${esc(g.type)} ${past?'· 기록 없음':'예정'}</span>${esc(g.place||'')}<span class="small mut">${esc(g.time||'')}</span>${vw?'':`<span style="margin-left:auto;display:flex;gap:10px">${past?`<button class="lnk" style="font-size:13px" data-act="golfRefresh">그린노트 새로고침</button>`:''}<button class="lnk g" style="font-size:13px" data-act="golfPlanDel" data-id="${g.id}">삭제</button></span>`}</div>${g.memo?`<div class="note">${esc(g.memo)}</div>`:''}${past?'<div class="note">그린노트에서 백업한 뒤 동기화하면 실제 기록으로 바뀌어요. 지난 지 30일이 넘으면 자동으로 정리돼요.</div>':''}</div>`}
  return h;
 }
 const startSheet=()=>`${shHead('어디서 운동하나요?')}<div class="startp">${S.places.map(p=>`<button data-act="start" data-v="${esc(p.id)}">${img(placeIcon(p))}${esc(p.name)}</button>`).join('')}</div>
@@ -825,7 +825,7 @@ const golfPlanSheet=()=>{const v=gpDraft;if(!v){sheetFn=null;return''}
  <p class="note">라운딩 전날·당일, 스크린·연습 당일에 하체·코어 고중량 운동이 잡혀 있으면 알려드려요.</p>
  <div class="bar2"><button data-act="closeSheet">취소</button><button class="go" data-act="golfPlanSave">저장</button></div>`};
 function golfHTML(){let h=`<div class="sec">골프 연결 <span class="lbl">그린노트 · 18홀 환산 ±</span><span style="flex:1"></span><button class="lnk" style="min-height:32px;font-size:13px" data-act="golfRefresh">새로고침</button></div>`;
- if(!S.settings.gClientId)return h+`<p class="note">더보기 → 백업에서 구글을 연결하면 그린노트 기록을 불러와요.</p>`;
+ if(!S.settings.gClientId)return h+`<p class="note">더보기 → 동기화에서 구글을 연결하면 그린노트 기록을 불러와요.</p>`;
  if(S.golfErr)h+=`<p class="note red">${esc(S.golfErr)}</p>`;
  const rows=((S.golf&&S.golf.rows)||[]).filter(r=>(r.type==='스크린'||r.type==='라운딩')&&r.date<=today()&&pm18(r)!=null).sort((a,b)=>a.date.localeCompare(b.date));
  if(!rows.length)return h+`<p class="note">${S.golf&&S.golf.at?'스크린·라운딩 점수 기록이 없어요.':'아직 그린노트 기록을 불러오지 않았어요. 새로고침을 눌러 주세요.'}</p>`;
@@ -993,11 +993,11 @@ const machSheet=()=>{const v=mDraft;if(!v){sheetFn=null;return''}
 /* ---------- 더보기 ---------- */
 TOPS.more=()=>`<div class="top"><h1 style="flex:1">더보기</h1>${modeChip()}</div>`;
 VIEWS.more=()=>{const dn=dirtyN(),st=S.settings,row=(act,ic,t,r,extra)=>`<button class="mrow" data-act="${act}" ${extra||''}>${img(ic)}<span>${t}</span><span class="r">${r||''}<span>›</span></span></button>`;
- const bk=isView()?'보기용':st.lastDrive?(dn?`<b>백업 확인 ${dn}건</b>`:'최신 상태'):st.gClientId?'아직 안 함':'파일';
- return `<div class="mhd">관리</div><div class="mlist">${row('goEx','icons/arm','운동 목록',S.exercises.filter(e=>!e.hidden).length+'개','data-v="part"')}${row('goEx','places/gym','운동 장소',S.places.length+'곳','data-v="place"')}${row('suppSheet','icons/potion','보충제',st.supps.length+'개')}</div>
- <div class="mhd">기록과 데이터</div><div class="mlist">${row('bodySheet','icons/heart','체성분 · 바디사진',(S.body||[]).length?md(S.body.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].date):'')}${row('exportSheet','icons/book','기간별 내보내기','CSV · 요약')}${row('backupSheet','icons/backup','백업 · 기기 역할',bk)}</div>
+ const bk=isView()?'보기용':st.lastDrive?(dn?`<b>동기화 필요 ${dn}건</b>`:'최신 상태'):st.gClientId?'아직 안 함':'파일';
+ return `<div class="mhd">관리</div><div class="mlist">${row('goEx','icons/arm','운동 목록',S.exercises.filter(e=>!e.hidden).length+'개','data-v="part"')}${row('goEx','places/gym','운동 장소',S.places.length+'곳','data-v="place"')}${row('suppSheet','icons/potion','보충제',st.supps.length+'개')}${row('foodSheet','icons/plates','자주 먹는 음식',((S.diet&&S.diet.foods)||[]).length+'개')}</div>
+ <div class="mhd">기록과 데이터</div><div class="mlist">${row('bodySheet','icons/heart','체성분 · 바디사진',(S.body||[]).length?md(S.body.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].date):'')}${row('exportSheet','icons/book','기간별 내보내기','CSV · 요약')}${row('backupSheet','icons/backup','동기화 · 기기 역할',bk)}</div>
  <div class="mhd">설정</div><div class="mlist">${row('settingsSheet','icons/hourglass','기본 설정','휴식 · 증량 · 알림')}${row('infoSheet','icons/info','앱 정보','v'+APP_VER)}</div>
- <details class="adv" style="margin-top:20px"><summary>준비 중인 기능 2개</summary><div class="mlist">${row('soon','icons/shield','대회 모드','준비 중')}${row('soon','icons/calendar','바디캘린더 가져오기','준비 중')}</div></details>`};
+ <details class="adv" style="margin-top:20px"><summary>준비 중인 기능</summary><div class="mlist">${row('soon','icons/shield','대회 모드','준비 중')}</div></details>`};
 const settingsSheet=()=>{const st=S.settings,tg=(k,l,d)=>`<button class="opt" style="width:100%;border-bottom:1px solid var(--line)" data-act="sw" data-k="${k}"><span class="cb ${st[k]?'on':''}">${st[k]?'✓':''}</span><span style="flex:1;text-align:left">${l}${d?`<div class="small mut" style="font-weight:400">${d}</div>`:''}</span></button>`;
  return `${shHead('기본 설정')}
  <div class="fld"><label class="lbl" for="s_bw">체중 (kg) · 유산소 칼로리 자동 계산용</label><input class="in mono" id="s_bw" inputmode="decimal" data-f="bodyWeight" value="${esc(st.bodyWeight)}" placeholder="kg"><p class="note">체성분 기록을 남기면 최근 체중으로 자동으로 바뀌어요.</p></div>
@@ -1005,7 +1005,14 @@ const settingsSheet=()=>{const st=S.settings,tg=(k,l,d)=>`<button class="opt" st
  <div class="fld" style="flex:1"><div class="lbl">기본 증량</div><div class="stp"><button data-act="stInc" data-d="-1" aria-label="줄이기">−</button><span>${fmt(st.inc)}kg</span><button data-act="stInc" data-d="1" aria-label="늘리기">+</button></div></div></div>
  <div class="fld"><div class="lbl">달력에 보조 부위도 표시하는 기준 (본세트 비율)</div><div class="stp"><button data-act="stTh" data-d="-5" aria-label="줄이기">−</button><span>${st.partTh}% 이상</span><button data-act="stTh" data-d="5" aria-label="늘리기">+</button></div><p class="note">그날 가장 많이 한 부위는 항상 표시돼요.</p></div>
  <div class="fld"><div class="lbl">부위 휴식 알림 (이 날짜 이상 안 한 부위를 달력에 표시)</div><div class="stp"><button data-act="stGap" data-d="-1" aria-label="줄이기">−</button><span>${st.gapDays?st.gapDays+'일':'끔'}</span><button data-act="stGap" data-d="1" aria-label="늘리기">+</button></div></div>
- <div class="fld">${tg('wake','운동 중 화면 꺼짐 방지','휴식 타이머가 끊기지 않게')}${tg('sound','휴식 종료 소리')}${tg('vibrate','휴식 종료 진동','안드로이드만 지원')}${tg('preAlert','휴식 10초 전 알림','짧은 소리·진동, 남은 숫자가 파란색으로')}${tg('notif','다른 앱 볼 때 휴대폰 알림','안드로이드 · 휴식 10초 전·끝, 유산소 구간 전환. 처음 켤 때 알림 허용을 눌러 주세요')}</div>`};
+ <div class="fld">${tg('wake','운동 중 화면 꺼짐 방지','휴식 타이머가 끊기지 않게')}${tg('sound','휴식 종료 소리')}${tg('vibrate','휴식 종료 진동','안드로이드만 지원')}${tg('preAlert','휴식 10초 전 알림','짧은 소리·진동, 남은 숫자가 파란색으로')}${pushOn()?'':tg('notif','다른 앱 볼 때 휴대폰 알림','안드로이드 · 앱이 열려 있을 때만. 앱을 닫아도 받으려면 아래 푸시 알림을 켜세요')}</div>
+ <div class="sec" style="font-size:15px">앱이 닫혀도 알림 <span class="lbl">푸시 · 이 기기</span></div>
+ <div class="fld"><label class="lbl" for="s_push">알림 서버 주소</label><input class="in mono" id="s_push" data-f="pushUrl" value="${esc(st.pushUrl||'')}" placeholder="https://lightweight-push.xxx.workers.dev" autocomplete="off"></div>
+ <p class="note">${pushOn()?'<b class="blue">이 기기는 푸시 알림이 켜져 있어요.</b> 휴식 10초 전·끝, 유산소 구간 전환을 앱이 닫혀 있어도 알려 줘요. 타이머를 시작할 때 인터넷이 연결돼 있어야 해요.':'Cloudflare에 만든 알림 서버 주소를 넣고 켜 주세요. 폰마다 한 번씩 켜야 해요.'}</p>
+ <div class="row" style="margin-top:8px">${pushOn()?`<button class="btn" style="flex:1" data-act="pushTest">10초 뒤 테스트</button><button class="btn" style="flex:1" data-act="pushOff">끄기</button>`:`<button class="btn pri full" data-act="pushOnA">이 기기 푸시 알림 켜기</button>`}</div>`};
+let foodQ='';
+const foodSheet=()=>{const L=((S.diet&&S.diet.foods)||[]);return `${shHead('자주 먹는 음식')}<p class="note">Claude가 시트의 '자주 먹는 음식' 탭에 저장한 목록이에요. 영양성분표 사진을 Claude에게 보내고 "자주 먹는 음식에 저장해 줘"라고 하면 추가돼요. 목록은 동기화할 때 새로 가져와요.</p>
+ ${L.length?`<div class="srch">${svg('srch')}<input data-f="foodQ" value="${esc(foodQ)}" placeholder="음식·별칭 검색" autocomplete="off"></div>`+L.map(f=>`<div class="li food" data-name="${esc((f.name+' '+f.alias).toLowerCase())}" ${foodQ&&!(f.name+' '+f.alias).toLowerCase().includes(foodQ.toLowerCase())?'hidden':''}><span class="tx"><div class="nm">${esc(f.name)}</div><div class="sb">${esc(f.base||'')}${f.alias?' · '+esc(f.alias):''}</div></span><span class="small" style="text-align:right;white-space:nowrap"><b>${esc(f.kcal)}kcal</b><br><span class="mut">탄 ${esc(f.c||0)} · 단 ${esc(f.p||0)} · 지 ${esc(f.f||0)}</span></span></div>`).join(''):'<div class="empty">아직 저장한 음식이 없어요.</div>'}`};
 const suppSheet=()=>`${shHead('보충제')}
  ${S.settings.supps.length?S.settings.supps.map(x=>`<div class="li">${img('icons/potion')}<span class="tx"><span class="nm">${esc(x.name)}</span><div class="sb">${+x.caf?`카페인 ${esc(x.caf)}mg`:'카페인 없음'}</div></span><button class="lnk" style="color:var(--red)" data-act="delSupp" data-id="${x.id}">삭제</button></div>`).join(''):'<p class="note">등록한 보충제가 없어요.</p>'}
  <div class="sec" style="font-size:15px">새 보충제</div><div class="row"><input class="in" id="sp_name" placeholder="이름 (예: 부스터 A)" style="flex:2"><input class="in mono" id="sp_caf" inputmode="numeric" placeholder="카페인 mg" style="flex:1"></div>
@@ -1047,15 +1054,15 @@ const bodyForm=()=>{const v=bDraft;if(!v){sheetFn=null;return''}const ex=S.body.
  <div class="bar2"><button data-act="bdBack">취소</button><button class="go" data-act="bdSave">저장</button></div>`};
 function readBody(){const v=bDraft,g=id=>$('#'+id);if(!v)return;if(g('b_date'))v.date=g('b_date').value;if(g('b_w'))v.weight=g('b_w').value;if(g('b_m'))v.muscle=g('b_m').value;if(g('b_f'))v.fat=g('b_f').value;if(g('b_memo'))v.memo=g('b_memo').value}
 const backupSheet=()=>{const st=S.settings,dn=dirtyN(),vw=isView();
- return `${shHead('백업 · 기기 역할')}
+ return `${shHead('동기화 · 기기 역할')}
  <div class="sec" style="font-size:15px">이 기기 역할</div>
  <div class="seg" style="margin-top:8px"><button class="${!MODE?'on':''}" data-act="setMode" data-v="">둘 다</button><button class="${MODE==='rec'?'on':''}" data-act="setMode" data-v="rec">기록용</button><button class="${MODE==='view'?'on':''}" data-act="setMode" data-v="view">보기용</button></div>
- <p class="note">${MODE==='rec'?'이 기기에서 운동을 기록하고 드라이브에 백업해요. 불러오기는 숨겨요.':MODE==='view'?'기록용 기기가 올린 기록을 불러와 보기만 해요. 운동 시작·백업은 숨겨요.':'폰 두 대를 쓰면 하나는 기록용, 하나는 보기용으로 정해 두면 헷갈리지 않아요. 이 설정은 기기마다 따로 저장돼요.'}</p>
+ <p class="note">${MODE==='rec'?'이 기기에서 운동을 기록하고 동기화해요. 불러오기는 숨겨요.':MODE==='view'?'기록용 기기가 올린 기록을 불러와 보기만 해요. 운동 시작·동기화는 숨겨요.':'폰 두 대를 쓰면 하나는 기록용, 하나는 보기용으로 정해 두면 헷갈리지 않아요. 이 설정은 기기마다 따로 저장돼요.'}</p>
  <div class="sec" style="font-size:15px">구글 드라이브</div>
- <p class="note">"운동기록_백업.json"으로 저장해요. 바뀐 내용과 새 사진만 올려요. ${st.lastDrive?`마지막 백업 ${md(st.lastDrive.slice(0,10))} ${hm(st.lastDrive)}${dn&&!vw?` · <b class="red">백업 안 된 기록 ${dn}건</b>`:' · 최신 상태'}`:'아직 백업한 적이 없어요.'}${st.lastPull?` · 마지막 불러오기 ${md(st.lastPull.slice(0,10))} ${hm(st.lastPull)}`:''}</p>
- <div class="row" style="margin-top:10px">${vw?'':`<button class="btn pri" style="flex:2" data-act="driveUp">드라이브에 백업</button>`}${MODE==='rec'?'':`<button class="btn ${vw?'pri':''}" style="flex:1" data-act="driveDown">불러오기</button>`}</div>
- ${vw?'':`<p class="note">백업할 때 연도별 시트("운동기록 ${new Date().getFullYear()}")에도 기록하고, 그린노트 골프 기록과 시트의 "Claude 계획"·"식단"·"목표" 탭도 함께 가져와요.${st.lastSheet?` 마지막 시트 기록 ${md(st.lastSheet.slice(0,10))} ${hm(st.lastSheet)}`:''}</p>
- <button class="opt" style="width:100%" data-act="sw" data-k="autoDrive"><span class="cb ${st.autoDrive?'on':''}">${st.autoDrive?'✓':''}</span>운동 종료 때 자동 백업 + 시트 기록</button>`}
+ <p class="note"><b>동기화</b> 한 번이면 앱 기록을 드라이브("운동기록_백업.json")와 시트에 올리고, Claude가 시트에 적은 계획·식단·목표와 그린노트 골프 기록을 가져와요. 바뀐 내용과 새 사진만 올려요. ${st.lastDrive?`마지막 동기화 ${md(st.lastDrive.slice(0,10))} ${hm(st.lastDrive)}${dn&&!vw?` · <b class="red">동기화 안 된 기록 ${dn}건</b>`:' · 최신 상태'}`:'아직 동기화한 적이 없어요.'}${st.lastPull?` · 마지막 불러오기 ${md(st.lastPull.slice(0,10))} ${hm(st.lastPull)}`:''}</p>
+ <div class="row" style="margin-top:10px">${vw?'':`<button class="btn pri" style="flex:2" data-act="driveUp">동기화</button>`}${MODE==='rec'?'':`<button class="btn ${vw?'pri':''}" style="flex:1" data-act="driveDown" title="드라이브의 백업 파일로 이 기기 데이터를 바꿔요">전체 불러오기</button>`}</div>
+ ${vw?'':`<p class="note">"전체 불러오기"는 폰을 바꾸거나 보기용 기기에서만 써요. 이 기기 데이터를 드라이브 백업으로 통째로 바꿔요.${st.lastSheet?` 마지막 시트 기록 ${md(st.lastSheet.slice(0,10))} ${hm(st.lastSheet)}`:''}</p>
+ <button class="opt" style="width:100%" data-act="sw" data-k="autoDrive"><span class="cb ${st.autoDrive?'on':''}">${st.autoDrive?'✓':''}</span>운동 종료 때 자동 동기화</button>`}
  <div class="sec" style="font-size:15px">Claude 코치</div>
  <div class="fld"><label class="lbl" for="c_url">Claude 프로젝트 주소</label><input class="in mono" id="c_url" data-f="claudeUrl" value="${esc(st.claudeUrl)}" placeholder="https://claude.ai/project/..."><p class="note">"Claude 피드백"을 누르면 요청 문장을 복사하고 이 주소를 열어요.</p></div>
  <div class="fld"><label class="lbl" for="g_id">구글 OAuth 클라이언트 ID</label><input class="in mono" id="g_id" data-f="gClientId" value="${esc(st.gClientId)}" placeholder="xxxx.apps.googleusercontent.com"></div>
@@ -1104,10 +1111,30 @@ function startTimer(sess,s,ex){S.timer={sessId:sess.id,setId:s.id,start:Date.now
 function stopTimer(rec,next){const t=S.timer;if(!t)return;if(rec){const s=findSet(t.setId);if(s){let r=tEl(t);if(next)r=Math.max(0,r-Math.max(20,(+next.r||0)*4));s.rest=Math.round(r)}}S.timer=null;armTimers()}
 /* ---------- 알림 (소리·진동·휴대폰 알림) ---------- */
 let armT=[];
-function armTimers(){armT.forEach(clearTimeout);armT=[];const now=Date.now(),add=ms=>{if(ms>0&&ms<36e5)armT.push(setTimeout(tick,ms+50))};
+/* ---------- 푸시 알림 (앱이 닫혀도) ---------- */
+const pushSub=()=>{try{return JSON.parse(localStorage.getItem('wlog.push')||'null')}catch(e){return null}};
+const pushBase=()=>(S.settings.pushUrl||'').trim().replace(/\/+$/,'');
+const pushOn=()=>!!(pushSub()&&pushBase());
+function pushJobs(){const J=[],now=Date.now(),t=S.timer;
+ if(t&&S.activeId){const end=t.start+t.target*1000;if(S.settings.preAlert&&end-10000>now)J.push({at:end-10000,title:'휴식 10초 남았어요',body:'다음 세트 준비',tag:'rest'});if(end>now)J.push({at:end,title:'휴식 끝',body:'다음 세트를 시작하세요',tag:'rest'})}
+ const r=S.crun;if(r&&!r.paused){let at=r.segT0;for(let i=r.i;i<r.plan.length;i++){at+=(+r.plan[i].min||0)*60000;const nx=r.plan[i+1];
+   if(S.settings.preAlert&&at-10000>now)J.push({at:at-10000,title:nx?'10초 뒤 구간 전환':'10초 뒤 유산소 끝',body:nx?`다음: ${nx.speed?nx.speed+'km/h · ':''}${nx.min}분${+nx.inc?' · 경사 '+nx.inc+'%':''}`:'마무리 준비',tag:'cardio'});
+   if(at>now)J.push({at,title:nx?'구간 전환':'유산소 끝',body:nx?`${nx.speed?nx.speed+'km/h · ':''}${nx.min}분${+nx.inc?' · 경사 '+nx.inc+'%':''}`:'앱을 열면 기록이 채워져요',tag:'cardio'})}}
+ return J}
+let pushT=null,pushLast='';
+function pushSync(extra){if(!pushOn())return;clearTimeout(pushT);pushT=setTimeout(()=>{const jobs=pushJobs().concat(extra||[]),key=JSON.stringify(jobs.map(j=>[j.at,j.title]));if(key===pushLast&&!extra)return;pushLast=key;
+ fetch(pushBase()+'/schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:pushSub(),jobs})}).catch(()=>{pushLast=''})},extra?0:300)}
+const u8=b=>{b=b.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const s=atob(b),o=new Uint8Array(s.length);for(let i=0;i<s.length;i++)o[i]=s.charCodeAt(i);return o};
+async function pushEnable(){const base=pushBase();if(!base)throw new Error('알림 서버 주소를 먼저 넣어 주세요');if(!('serviceWorker' in navigator)||!('PushManager' in window))throw new Error(/iPhone|iPad/.test(navigator.userAgent)?'아이폰은 홈 화면에 추가한 앱에서만 푸시를 받을 수 있어요 (iOS 16.4 이상)':'이 브라우저는 푸시를 지원하지 않아요');
+ const p=await Notification.requestPermission();if(p!=='granted')throw new Error('알림이 허용되지 않았어요. 설정에서 알림을 허용해 주세요');
+ const reg=await navigator.serviceWorker.ready;const k=await(await fetch(base+'/vapid')).json();if(!k.key)throw new Error('알림 서버에 연결하지 못했어요. 주소를 확인해 주세요');
+ let sub=await reg.pushManager.getSubscription();if(sub){try{await sub.unsubscribe()}catch(e){}}
+ sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(k.key)});localStorage.setItem('wlog.push',JSON.stringify(sub.toJSON()));pushLast='';pushSync()}
+async function pushDisable(){try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(pushOn())await fetch(pushBase()+'/schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:pushSub(),jobs:[]})}).catch(()=>{});if(sub)await sub.unsubscribe()}catch(e){}localStorage.removeItem('wlog.push')}
+function armTimers(){pushSync();armT.forEach(clearTimeout);armT=[];const now=Date.now(),add=ms=>{if(ms>0&&ms<36e5)armT.push(setTimeout(tick,ms+50))};
  const t=S.timer;if(t){const end=t.start+t.target*1000;add(end-10000-now);add(end-now)}
  const r=S.crun;if(r&&!r.paused){const g=r.plan[r.i];if(g){const end=r.segT0+(+g.min||0)*60000;add(end-10000-now);add(end-now)}}}
-function notify(title,body){if(!S.settings.notif||!document.hidden)return;try{if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,tag:'lw-timer',renotify:true,vibrate:[200,100,200],icon:'icon-192.png',badge:'icon-192.png'})).catch(()=>{})}catch(e){}}
+function notify(title,body){if(pushOn()||!S.settings.notif||!document.hidden)return;try{if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,tag:'lw-timer',renotify:true,vibrate:[200,100,200],icon:'icon-192.png',badge:'icon-192.png'})).catch(()=>{})}catch(e){}}
 function preBeep(){if(S.settings.vibrate)try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}if(!S.settings.sound||!AC)return;try{const os=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime;os.type='sine';os.frequency.value=990;os.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.12,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+.14);os.start(t0);os.stop(t0+.16)}catch(e){}}
 let timerBuilt=false;
 function renderTimer(){const el=$('#timer'),t=S.timer;if(!t||!S.activeId||view!=='today'&&view!=='cal'){el.hidden=true;timerBuilt=false;document.body.classList.remove('tmr');return}
@@ -1161,7 +1188,7 @@ async function photoSync(){const {up,del}=pendingPhotos();if(!up.length&&!del.le
  save();return n}
 async function photoPull(){let n=0;for(const[k,id]of Object.entries(S.photoSync||{})){if(await phGet(k))continue;try{const b=await(await dFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).blob();const v=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(b)});await phPut(k,v);n++}catch(e){}}return n}
 async function driveBackup(force){const f=await driveFind();
- if(f&&S.settings.driveMod&&f.modifiedTime>S.settings.driveMod&&!force){const e=new Error('다른 기기에서 더 최근에 백업했어요');e.newer=true;throw e}
+ if(f&&S.settings.driveMod&&f.modifiedTime>S.settings.driveMod&&!force){const e=new Error('다른 기기에서 더 최근에 동기화했어요');e.newer=true;throw e}
  const pend=pendingPhotos(),changed=dirtyN()||!S.settings.lastDrive||!f||force;
  if(pend.up.length||pend.del.length)await photoSync();
  if(changed||pend.up.length||pend.del.length){const b='wlog'+Date.now(),snap=Object.assign({},S,{dirty:{}});
@@ -1171,12 +1198,13 @@ async function driveBackup(force){const f=await driveFind();
  try{await golfFetch()}catch(e){S.golfErr=e.message}
  let cp=0;try{cp=await claudePlans()}catch(e){}
  try{await dietFetch()}catch(e){}
- if(changed){try{await sheetSync()}catch(e){S.settings.lastDrive=S.settings.lastDrive||new Date().toISOString();save();throw new Error('백업은 됐지만 시트 기록에 실패했어요: '+e.message)}}
+ if(changed){try{await sheetSync()}catch(e){S.settings.lastDrive=S.settings.lastDrive||new Date().toISOString();save();throw new Error('드라이브 저장은 됐지만 시트 기록에 실패했어요: '+e.message)}}
  S.settings.lastDrive=new Date().toISOString();S.dirty={};save();return{changed,cp}}
 /* ---------- 연도별 시트 ---------- */
-const SHEET_TABS=['최근','요약','계획','Claude 계획','식단','목표','체성분','세션','세트'];const CP_HEAD=['날짜','장소','운동','세트','메모','상태'];
+const SHEET_TABS=['최근','요약','계획','Claude 계획','식단','목표','자주 먹는 음식','체성분','세션','세트'];const CP_HEAD=['날짜','장소','운동','세트','메모','상태'];
 const DIET_HEAD=['날짜','끼니','음식','양','칼로리','탄수g','단백질g','지방g','메모'],GOAL_HEAD=['시작일','칼로리','단백질g','탄수g','지방g','메모'];
-const KEEP_TABS={'Claude 계획':CP_HEAD,'식단':DIET_HEAD,'목표':GOAL_HEAD};
+const FOOD_HEAD=['음식명','별칭','기준량','칼로리','탄수g','단백질g','지방g','메모'];
+const KEEP_TABS={'Claude 계획':CP_HEAD,'식단':DIET_HEAD,'목표':GOAL_HEAD,'자주 먹는 음식':FOOD_HEAD};
 async function ensureTabs(id){const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets.properties.title`)).json(),have=(r.sheets||[]).map(x=>x.properties.title),miss=SHEET_TABS.filter(t=>!have.includes(t));
  if(miss.length){await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requests:miss.map(t=>({addSheet:{properties:{title:t}}}))})});
   const hd=miss.filter(t=>KEEP_TABS[t]).map(t=>({range:`'${t}'!A1`,values:[KEEP_TABS[t]]}));if(hd.length)await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:hd})})}return id}
@@ -1243,11 +1271,12 @@ function parseSetsTxt(t,ex){return String(t||'').split(/[,/]/).map(x=>x.trim()).
 function numv(x){const v=parseFloat(String(x??'').replace(/[^0-9.\-]/g,''));return isNaN(v)?0:v}
 function normDate(x){const d=String(x||'').trim().replace(/[./]/g,'-').replace(/\s/g,'').replace(/-$/,'');const m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''}
 async function dietFetch(){const y=String(new Date().getFullYear()),id=S.settings.sheetIds[y]||await sheetFor(y);
- const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?ranges=${encodeURIComponent("'식단'!A1:I3000")}&ranges=${encodeURIComponent("'목표'!A1:F300")}`)).json(),vr=r.valueRanges||[];
+ await ensureTabs(id);const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?ranges=${encodeURIComponent("'식단'!A1:I3000")}&ranges=${encodeURIComponent("'목표'!A1:F300")}&ranges=${encodeURIComponent("'자주 먹는 음식'!A1:H500")}`)).json(),vr=r.valueRanges||[];
  const pr=(v,map)=>{if(!v||v.length<2)return[];const h=v[0];return v.slice(1).map(row=>{const o={};for(const k in map){const i=idxOf(h,map[k]);o[k]=i>=0?String(row[i]??'').trim():''}return o})};
  const rows=pr(vr[0]&&vr[0].values,{date:'날짜',meal:'끼니',food:'음식',amt:'양',kcal:'칼로리',c:'탄수g',p:'단백질g',f:'지방g',memo:'메모'}).map(o=>({...o,date:normDate(o.date),kcal:numv(o.kcal),c:numv(o.c),p:numv(o.p),f:numv(o.f)})).filter(o=>o.date&&(o.food||o.kcal));
  const goals=pr(vr[1]&&vr[1].values,{from:'시작일',kcal:'칼로리',p:'단백질g',c:'탄수g',f:'지방g',memo:'메모'}).map(o=>({...o,from:normDate(o.from),kcal:numv(o.kcal),p:numv(o.p),c:numv(o.c),f:numv(o.f)})).filter(o=>o.from).sort((a,b)=>a.from.localeCompare(b.from));
- S.diet={rows,goals,at:new Date().toISOString()};MEMO.clear();DV++;save()}
+ const foods=pr(vr[2]&&vr[2].values,{name:'음식명',alias:'별칭',base:'기준량',kcal:'칼로리',c:'탄수g',p:'단백질g',f:'지방g',memo:'메모'}).filter(o=>o.name);
+ S.diet={rows,goals,foods,at:new Date().toISOString()};MEMO.clear();DV++;save()}
 const MEALS=['아침','점심','저녁','간식','보충제'];
 function dietDay(d){return memo('dd'+d,()=>{const L=((S.diet&&S.diet.rows)||[]).filter(r=>r.date===d);if(!L.length)return null;const t={kcal:0,c:0,p:0,f:0,rows:L};L.forEach(r=>{t.kcal+=r.kcal;t.c+=r.c;t.p+=r.p;t.f+=r.f});return t})}
 function dietGoal(d){const G=((S.diet&&S.diet.goals)||[]).filter(g=>g.from<=d);return G[G.length-1]||null}
@@ -1379,7 +1408,7 @@ const ACT={
   confirmBox('운동을 종료할까요?',`완료 본세트 ${st.done} / ${st.tot}${miss.length?`\n기록 없는 운동: ${miss.join(', ')}`:''}\n체크 안 한 세트도 횟수가 있으면 저장되고, 빈 세트는 지워져요.`,'종료',()=>{
   const s=sessOf(S.activeId);stopTimer(true);if(s){finalize(s);s.endAt=Date.now();if(!s.entries.length)S.sessions=S.sessions.filter(x=>x!==s)}S.activeId=null;releaseWake();save(s?s.id:'x');
   if(s){calSel=s.date;calMonth=s.date.slice(0,7)}view='cal';render();toast('오늘의 운동 완료!');
-  if(S.settings.autoDrive&&S.settings.gClientId&&!isView())driveBackup().then(()=>{toast('드라이브 백업·시트 기록 완료');render()}).catch(e=>toast(e.message))})},
+  if(S.settings.autoDrive&&S.settings.gClientId&&!isView())driveBackup().then(()=>{toast('동기화를 마쳤어요');render()}).catch(e=>toast(e.message))})},
  cancelSess(){closeModal();confirmBox('운동을 취소할까요?','이번 운동 기록이 모두 지워져요.','기록 지우기',()=>{S.sessions=S.sessions.filter(x=>x.id!==S.activeId);S.activeId=null;S.timer=null;releaseWake();save('x');render()},true)},
  claudeFb(t){const s=sessOf(t.dataset.sid);if(!s)return;const rn=roundNo(s),msg=`${s.date}${rn?` ${rn}회차`:''} 운동 피드백 해줘`,url=(S.settings.claudeUrl||'').trim()||'https://claude.ai/new';
   if(S.settings.gClientId&&dirtyN()&&!t.dataset.go){confirmBox('시트에 아직 안 올라간 기록이 있어요','Claude가 최신 기록을 읽을 수 있게 먼저 시트에 올릴까요?','올리고 열기',async()=>{try{toast('시트에 기록 중…');await driveBackup();render();
@@ -1439,7 +1468,7 @@ const ACT={
  machSave(){const p=placeOf(mDraft.pid),n=$('#m_name').value.trim(),st=parseSteps($('#m_steps').value);if(!n){toast('기구 이름을 넣어 주세요');return}if(st.length<2){toast('무게 단계를 2개 이상 넣어 주세요');return}
   if(mDraft.id){const m=p.machines.find(x=>x.id===mDraft.id);m.name=n;m.steps=st}else p.machines.push({id:uid(),name:n,steps:st});save('pl');mDraft=null;openSheet(placeFormSheet);toast('기구를 저장했어요')},
  machDel(){const p=placeOf(mDraft.pid),id=mDraft.id;confirmBox('기구를 삭제할까요?','연결된 운동은 일반 증량으로 바뀌어요.','삭제',()=>{p.machines=p.machines.filter(x=>x.id!==id);S.exercises.forEach(e=>{if(e.machineId===id)e.machineId=''});save('pl');mDraft=null;openSheet(placeFormSheet)},true)},
- bodySheet(){openSheet(bodySheet)},bdTab(t){bd.tab=t.dataset.v;render()},bdMetric(t){bd.metric=t.dataset.v;render()},bdPart(t){bd.part=t.dataset.v;render()},bdMode(t){bd.mode=t.dataset.v;render()},
+ bodySheet(){openSheet(bodySheet)},foodSheet(){openSheet(foodSheet)},bdTab(t){bd.tab=t.dataset.v;render()},bdMetric(t){bd.metric=t.dataset.v;render()},bdPart(t){bd.part=t.dataset.v;render()},bdMode(t){bd.mode=t.dataset.v;render()},
  bdNew(){const L=bodySorted(),l=L[L.length-1];bDraft={id:uid(),date:today(),weight:l?l.weight:'',muscle:'',fat:'',memo:'',up:'',low:''};openSheet(bodyForm)},
  bdEdit(t){const b=S.body.find(x=>x.id===t.dataset.id);if(!b)return;bDraft=JSON.parse(JSON.stringify(b));openSheet(bodyForm)},
  bdPh(t){readBody();pickPhoto(t.dataset.v)},bdPhDel(t){readBody();bDraft[t.dataset.v]='';render()},
@@ -1450,7 +1479,7 @@ const ACT={
  bdDel(){const id=bDraft.id;confirmBox('이 기록을 지울까요?','사진도 함께 지워져요.','삭제',()=>{const b=S.body.find(x=>x.id===id);if(b){b.up&&phDel(b.up);b.low&&phDel(b.low)}S.body=S.body.filter(x=>x.id!==id);save('body');bDraft=null;openSheet(bodySheet)},true)},
  setMode(t){const v=t.dataset.v;if(v===MODE)return;const apply=()=>{MODE=v;try{localStorage.setItem('wlog.mode',v)}catch(e){}render();toast(v==='rec'?'이 기기는 기록용이에요':v==='view'?'이 기기는 보기용이에요':'기록·보기 모두 써요')};
   if(MODE==='view'&&v!=='view'&&S.settings.gClientId){confirmBox('먼저 최신 기록을 불러올까요?','다른 기기에서 쌓인 기록을 받은 뒤 기록용으로 바꿔요. 옛날 데이터로 덮어쓰는 걸 막아요.','불러오고 바꾸기',async()=>{gAct='driveDown';try{toast('불러오는 중…');const r=await driveRestore();applyImport(r.txt,r.mod,true,apply)}catch(e){gFail(e)}});return}
-  if(v==='view'&&dirtyN()&&S.settings.lastDrive){confirmBox('백업 안 된 기록이 있어요',`${dirtyN()}건을 먼저 드라이브에 올린 뒤 보기용으로 바꿀게요.`,'백업하고 바꾸기',async()=>{gAct='driveUp';try{toast('백업 중…');await driveBackup();apply()}catch(e){gFail(e)}});return}
+  if(v==='view'&&dirtyN()&&S.settings.lastDrive){confirmBox('동기화 안 된 기록이 있어요',`${dirtyN()}건을 먼저 드라이브에 올린 뒤 보기용으로 바꿀게요.`,'동기화하고 바꾸기',async()=>{gAct='driveUp';try{toast('동기화 중…');await driveBackup();apply()}catch(e){gFail(e)}});return}
   apply()},
  verTap(){verTap++;if(verTap===5){render();toast('숨은 메뉴가 열렸어요')}},
  resetAsk(){modalInput('이 기기 데이터 초기화','장소·운동·기록이 모두 지워져요. 드라이브 백업은 그대로 남아요. 계속하려면 "초기화"라고 입력하세요.','<input class="in" id="rs_in" placeholder="초기화" autocomplete="off">','초기화','data-act="resetDo"')},
@@ -1535,6 +1564,9 @@ const ACT={
   confirmBox('장소를 삭제할까요?','','삭제',()=>{S.places=S.places.filter(p=>p.id!==id);S.exercises=S.exercises.filter(e=>e.placeId!==id);plDraft=null;save('pl');closeSheet()},true)},
  settingsSheet(){openSheet(settingsSheet)},suppSheet(){openSheet(suppSheet)},backupSheet(){openSheet(backupSheet)},exportSheet(){openSheet(exportSheet)},infoSheet(){openSheet(infoSheet)},
  sex(t){S.settings.sex=t.dataset.v;save('cfg');render()},
+ async pushOnA(){try{toast('푸시 알림을 켜는 중…');await pushEnable();toast('푸시 알림을 켰어요. 테스트를 눌러 확인해 보세요');render()}catch(e){toast(e.message||'켜지 못했어요')}},
+ async pushOff(){await pushDisable();toast('이 기기 푸시 알림을 껐어요');render()},
+ pushTest(){if(!pushOn())return;pushSync([{at:Date.now()+10000,title:'라잇웨잇 테스트',body:'앱을 닫아도 이렇게 알려 줘요',tag:'test'}]);toast('10초 뒤에 알림이 와요. 앱을 닫아 보세요')},
  async swNotif(){if(!window.Notification){toast('이 브라우저는 알림을 지원하지 않아요');return}let p=Notification.permission;if(p!=='granted')p=await Notification.requestPermission();if(p==='granted'){S.settings.notif=true;save('cfg');toast('휴대폰 알림을 켰어요')}else{S.settings.notif=false;save('cfg');toast('알림이 허용되지 않았어요. 크롬 설정에서 허용해 주세요')}render()},
  sw(t){if(t.dataset.k==='notif'&&!S.settings.notif){ACT.swNotif();return}const k=t.dataset.k;S.settings[k]=!S.settings[k];save('cfg');if(k==='wake'){S.settings.wake?requestWake():releaseWake()}render()},
  stRest(t){S.settings.rest=Math.min(600,Math.max(15,S.settings.rest+(+t.dataset.d)));save('cfg');render()},
@@ -1552,8 +1584,8 @@ const ACT={
  csvDown(){const[f,t]=expRange();downloadFile(`운동기록_${f}_${t}.csv`,csvText(),'text/csv;charset=utf-8','CSV를 저장했어요')},
  csvCopy(){copyText(csvText().replace(/^﻿/,''),'CSV를 복사했어요')},
  sumCopy(){copyText(summaryText(),'요약 텍스트를 복사했어요')},
- async driveUp(t){gAct='driveUp';closeModal();try{toast('드라이브에 백업 중…');const r=await driveBackup(t&&t.dataset&&t.dataset.force==='1');toast(r.changed?'백업과 시트 기록을 마쳤어요':'바뀐 내용이 없어서 백업은 건너뛰었어요');render()}
-  catch(e){if(e.newer){const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="mbox"><h2>다른 기기에서 더 최근에 백업했어요</h2><p>지금 올리면 그 기록을 덮어써요. 먼저 불러오는 걸 추천해요.</p><button class="btn pri full" style="margin-bottom:8px" data-act="driveDown" data-force="1">먼저 불러오기</button><button class="btn warn full" style="margin-bottom:8px" data-act="driveUp" data-force="1">그래도 덮어쓰기</button><button class="lnk g" style="width:100%" data-act="mCancel">닫기</button></div>`;return}gFail(e)}},
+ async driveUp(t){gAct='driveUp';closeModal();try{toast('동기화 중…');const r=await driveBackup(t&&t.dataset&&t.dataset.force==='1');toast(r.changed?'동기화를 마쳤어요':'올릴 기록은 없고, 계획·식단·골프는 새로 가져왔어요');render()}
+  catch(e){if(e.newer){const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="mbox"><h2>다른 기기에서 더 최근에 동기화했어요</h2><p>지금 올리면 그 기록을 덮어써요. 먼저 불러오는 걸 추천해요.</p><button class="btn pri full" style="margin-bottom:8px" data-act="driveDown" data-force="1">먼저 불러오기</button><button class="btn warn full" style="margin-bottom:8px" data-act="driveUp" data-force="1">그래도 덮어쓰기</button><button class="lnk g" style="width:100%" data-act="mCancel">닫기</button></div>`;return}gFail(e)}},
  async driveDown(t){gAct='driveDown';closeModal();try{toast('드라이브에서 불러오는 중…');const r=await driveRestore();applyImport(r.txt,r.mod,isView()||(t&&t.dataset&&t.dataset.force==='1'))}catch(e){gFail(e)}},
  exportFile(){downloadFile(`운동기록_백업_${today().replace(/-/g,'')}.json`,JSON.stringify(S),'application/json');markBackup()},
  async exportCopy(){await copyText(JSON.stringify(S),'복사했어요. 메모나 드라이브에 붙여 두세요.');S.settings.lastBackup=today();save()},
@@ -1564,6 +1596,7 @@ document.addEventListener('click',e=>{unlockAudio();const t=e.target.closest('[d
 document.addEventListener('touchstart',unlockAudio,{passive:true});
 document.addEventListener('input',e=>{const t=e.target,f=t.dataset.f;if(!f)return;
  if(f==='addQ'){addQ=t.value;const q=addQ.trim().toLowerCase();document.querySelectorAll('#sheetPanel .pick').forEach(b=>{b.hidden=!!q&&!b.dataset.name.includes(q)});return}
+ if(f==='foodQ'){foodQ=t.value;const q=foodQ.trim().toLowerCase();document.querySelectorAll('#sheetPanel .food').forEach(b=>{b.hidden=!!q&&!b.dataset.name.includes(q)});return}
  if(f==='exQ'){exQ=t.value;const el=$('#exList');if(el){el.innerHTML=exListHTML();hydrate(el)}return}
  if(f==='bdPos'){bd.pos=+t.value;const im=$('#bdTop');if(im)im.style.clipPath=`inset(0 0 0 ${bd.pos}%)`;return}
  if(f.startsWith('pl_')){const c=ctx(t);if(!c||!c.en.cardio)return;const g=c.en.cardio.plan[+t.dataset.i];const v=t.value.replace(',','.').trim();if(g)g[f.slice(3)]=v===''?'':(parseFloat(v)>=0?parseFloat(v):'');save(c.sess.id);return}
@@ -1576,7 +1609,8 @@ document.addEventListener('input',e=>{const t=e.target,f=t.dataset.f;if(!f)retur
   if(q('c_kcal')&&k.est)q('c_kcal').placeholder='약 '+Math.round(k.kcal)+' (자동)';return}
  if(f==='bodyWeight'){S.settings.bodyWeight=t.value.replace(',','.').trim();save('cfg');return}
  if(f==='gClientId'){S.settings.gClientId=t.value.trim();save();if(S.settings.gClientId)loadGis().catch(()=>{});return}
- if(f==='claudeUrl'){S.settings.claudeUrl=t.value.trim();save();return}});
+ if(f==='claudeUrl'){S.settings.claudeUrl=t.value.trim();save();return}
+ if(f==='pushUrl'){S.settings.pushUrl=t.value.trim();save('cfg');return}});
 document.addEventListener('change',e=>{const t=e.target,f=t.dataset.f;if(!f)return;
  if(f==='date'){const s=sessOf(t.dataset.sid);if(s&&t.value){s.date=t.value;save(s.id);render()}}
  else if(f==='expFrom'){exp.from=t.value;render()}else if(f==='expTo'){exp.to=t.value;render()}
