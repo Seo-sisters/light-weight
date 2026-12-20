@@ -301,7 +301,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.3.0', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.4.0', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -401,8 +401,9 @@ const restOf=(ex,s)=>+(s&&s.restT)||+ex.rest||+S.settings.rest||90;
 const valid=en=>en.sets.filter(s=>s.done&&+s.r>0);
 function baseOf(en){const v=valid(en);const ex=v.find(s=>s.tag==='base');if(ex)return{set:ex,auto:false};
  const w=v.filter(s=>s.tag==='work');if(!w.length)return null;let b=w[0];for(const s of w){const a=+s.w||0,c=+b.w||0;if(a>c||(a===c&&+s.r>+b.r))b=s}return{set:b,auto:true}}
-function prevEntryS(exId,ref){for(const s of sorted()){if(!before(s,ref))continue;const e=s.entries.find(e=>e.exerciseId===exId);if(e&&(e.sets.length||e.cardio))return{e,s}}return null}
-function prevBase(exId,ref){for(const s of sorted()){if(!before(s,ref))continue;const e=s.entries.find(e=>e.exerciseId===exId);if(!e)continue;const b=baseOf(e);if(b)return{...b,date:s.date,en:e}}return null}
+const samePl=(s,ref)=>!ref||!ref.placeId||s.placeId===ref.placeId;
+function prevEntryS(exId,ref,any){for(const s of sorted()){if(!before(s,ref)||(!any&&!samePl(s,ref)))continue;const e=s.entries.find(e=>e.exerciseId===exId);if(e&&(e.sets.length||e.cardio))return{e,s}}return null}
+function prevBase(exId,ref){for(const s of sorted()){if(!before(s,ref)||!samePl(s,ref))continue;const e=s.entries.find(e=>e.exerciseId===exId);if(!e)continue;const b=baseOf(e);if(b)return{...b,date:s.date,en:e}}return null}
 const e1rm=(w,r)=>{w=+w;r=+r;if(!(w>0)||!(r>0)||r>10)return 0;return r===1?w:w*(1+r/30)};
 function bestE1(en){let m=0;for(const s of valid(en))if(s.tag!=='warmup')m=Math.max(m,e1rm(s.w,s.r));return m}
 const isMain=x=>!x.tag||x.tag==='work'||x.tag==='base';
@@ -430,7 +431,14 @@ function cardioStr(c,withSegs=true){const k=cardioCalc(c),p=[];
 const entryDone=(en,ex)=>ex&&ex.type==='cardio'?cardioCalc(en.cardio).min>0:valid(en).length>0;
 function calcTimes(s){const ts=[];for(const en of s.entries||[]){for(const x of en.sets||[])if(x.done&&x.doneAt)ts.push(x.doneAt);if(en.doneAt)ts.push(en.doneAt)}
  if(!ts.length)return;if(!s.t0m)s.t0=Math.min(...ts);if(!s.t1m)s.t1=Math.max(...ts)}
-function preStr(s){if(!s.pre)return '';if(s.pre.none)return '운동 전: 섭취 안 함';const it=s.pre.items||[];if(!it.length)return '';
+const nmz=x=>String(x||'').toLowerCase().replace(/\s/g,'');
+const suppOf=n=>S.settings.supps.find(x=>nmz(x.name)===nmz(n));
+const hubSuppCaf=r=>{const v=String(r.amt||'').trim();if(v!=='')return numv(v);const sp=suppOf(r.what);return sp?+sp.caf||0:0};
+function hubSupps(s){if(!s||s.plan)return[];const st=s.t0||s.startAt;if(!st)return[];const end=s.t1||st+3*3600e3;
+ return condAll().logs.filter(r=>r.kind==='보충제'&&r.date===s.date&&r.time).map(r=>{const[h,m]=r.time.split(':').map(Number),t=new Date(r.date+'T00:00:00').getTime()+(h*60+(m||0))*60000;
+  if(t<st-3*3600e3||t>end)return null;const min=t<st?Math.round((st-t)/60000):'during';return{id:'h_'+(r.id||r.time+r.what),name:r.what,caf:hubSuppCaf(r),min,hub:true}}).filter(Boolean)}
+const preItems=s=>[...((s.pre&&s.pre.items)||[]),...hubSupps(s)];
+function preStr(s){const it=preItems(s);if(!it.length)return s.pre&&s.pre.none?'운동 전: 섭취 안 함':'';
  const caf=it.reduce((a,x)=>a+(+x.caf||0),0),f=x=>`${x.name}${x.min!==''&&x.min!=null&&x.min!=='during'?` ${x.min}분 전`:''}${+x.caf?`(카페인 ${x.caf}mg)`:''}`;
  const pre=it.filter(x=>x.min!=='during'),dur=it.filter(x=>x.min==='during'),L=[];
  if(pre.length)L.push('운동 전: '+pre.map(f).join(', '));if(dur.length)L.push('운동 중: '+dur.map(f).join(', '));
@@ -598,7 +606,7 @@ TOPS.today=()=>{const a=S.activeId&&sessOf(S.activeId),td=today();
  const pl=placeOf(a.placeId);
  return `<div class="top"><button style="flex:1;text-align:left;min-width:0" data-act="timeSheet" data-sid="${a.id}"><h1>오늘 운동</h1><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${+a.date.slice(5,7)}월 ${+a.date.slice(8)}일 ${dow(a.date)}요일 · ${esc(pl?pl.name:'')}</div></button>
  <button class="ib" data-act="liveMenu" aria-label="메뉴">${svg('dots')}</button><button class="btn sm" style="color:var(--blue);border-color:var(--blue)" data-act="finish">종료</button></div>`};
-function preLine(pre,act,sid){const p=pre||{none:false,items:[]},it=p.items||[];
+function preLine(pre,act,sid){const p=pre||{none:false,items:[]},ss=sid&&sessOf(sid),it=[...(p.items||[]),...(ss?hubSupps(ss):[])];
  const v=p.none?'섭취 안 함':it.length?it.map(x=>`${x.name}${x.min==='during'?' (운동 중)':x.min!==''&&x.min!=null?` (${x.min}분 전)`:''}`).join(', '):'섭취 기록 없음';
  return `<button class="preline" data-act="${act}" ${sid?`data-sid="${sid}"`:''}>${img('icons/potion')}<span style="font-weight:600">보충제</span><span class="pv">${esc(v)}</span><span class="mut">›</span></button>`}
 VIEWS.today=()=>{
@@ -652,7 +660,7 @@ function entryHTML(s,ei,live){
  if(pb){const t=targets(ex,pb,s);h+=`<div class="tgt">지난 기준 <b>${t.base}</b> (${md(pb.date)}) → 목표 <b class="hl">${t.a}</b>${t.b?` 또는 <b class="hl">${t.b}</b>`:''}</div>`;
   const e0=bestE1(pb.en),e1=bestE1(en);
   if(ex.type==='weight'&&e1)h+=`<div class="cmp">e1RM ${fmt(r1(e0))} → ${fmt(r1(e1))} <span class="${e1>=e0?'red':''}">${e1>=e0?'▲':'▼'}${fmt(r1(Math.abs(e1-e0)))}</span></div>`}
- else h+=`<div class="tgt">첫 기록이에요. 오늘 기준세트가 다음 목표가 돼요.</div>`;
+ else h+=`<div class="tgt">${prevEntryS(ex.id,s,true)?'이 헬스장 첫 기록이에요':'첫 기록이에요'}. 오늘 기준세트가 다음 목표가 돼요.${prevEntryS(ex.id,s,true)?` <button class="lnk" style="min-height:28px;font-size:12px" data-act="prev3" ${a}>다른 장소 기록 보기</button>`:''}</div>`;
  if(pe)h+=`<div class="cmp">불러온 기록 ${md(pe.s.date)}${pe.s.placeId!==s.placeId?' · '+esc((placeOf(pe.s.placeId)||{}).name||''):''} <button class="lnk" style="min-height:28px;font-size:12px" data-act="prev3" ${a}>바꾸기</button></div>`;
  const cm=coachMsg(ex,s);if(cm)h+=`<div class="coach"><span>${esc(cm)}</span></div>`;
  const gl=S.goals.filter(g=>g.exId===ex.id&&!g.doneAt).map(goalInfo).filter(Boolean)[0],gg=S.goals.find(g=>g.exId===ex.id&&!g.doneAt);
@@ -723,10 +731,12 @@ function crunFinish(){const r=S.crun;if(!r)return;const sess=sessOf(r.sid),en=se
  en.doneAt=Date.now();calcTimes(sess);save(sess.id);render();toast('유산소 기록을 채웠어요')}
 /* 직전 기록 3개 · 순서 · 운동 정보 */
 let p3=null;
-function prev3List(exId,ref){const out=[];for(const s of sorted()){if(ref&&!before(s,ref)&&!(ref.plan))continue;if(ref&&ref.plan&&s.date>ref.date)continue;const e=s.entries.find(x=>x.exerciseId===exId);if(e&&e.sets.some(x=>x.done||+x.r>0)){out.push({s,e});if(out.length>=3)break}}return out}
+let p3all=false;
+function prev3List(exId,ref){const out=[];for(const s of sorted()){if(ref&&!before(s,ref)&&!(ref.plan))continue;if(ref&&ref.plan&&s.date>ref.date)continue;if(!p3all&&!samePl(s,ref))continue;const e=s.entries.find(x=>x.exerciseId===exId);if(e&&e.sets.some(x=>x.done||+x.r>0)){out.push({s,e});if(out.length>=3)break}}return out}
 const prev3Sheet=()=>{const c=p3&&ctxRaw(p3.sid,p3.ei);if(!c){sheetFn=null;return''}const L=prev3List(c.ex.id,c.sess);
  return `${shHead(`${c.ex.name} · 기록 불러오기`,['취소','subBack'])}<p class="note">고른 날의 세트 구성(무게·횟수·구분·휴식)으로 채워요. 완료한 세트는 그대로 둬요.</p>
- ${L.length?L.map(({s,e},i)=>{const b=baseOf(e);return `<button class="li" data-act="prev3Pick" data-i="${i}"><span class="tx"><div class="nm">${md(s.date)} (${dow(s.date)}) ${c.en.src===s.id||(!c.en.src&&i===0)?'<span class="tagx b">지금</span>':''}</div><div class="sb">${esc((placeOf(s.placeId)||{}).name||'')} · ${e.sets.filter(x=>x.done||+x.r>0).map(x=>setTxt(c.ex,x)+(x.tag==='base'?'★':x.tag==='warmup'?'W':'')).join(', ')}</div></span><span class="arr">›</span></button>`}).join(''):'<div class="empty">지난 기록이 없어요.</div>'}`};
+ ${L.length?L.map(({s,e},i)=>{const b=baseOf(e);return `<button class="li" data-act="prev3Pick" data-i="${i}"><span class="tx"><div class="nm">${md(s.date)} (${dow(s.date)}) ${c.en.src===s.id||(!c.en.src&&i===0)?'<span class="tagx b">지금</span>':''}</div><div class="sb">${esc((placeOf(s.placeId)||{}).name||'')} · ${e.sets.filter(x=>x.done||+x.r>0).map(x=>setTxt(c.ex,x)+(x.tag==='base'?'★':x.tag==='warmup'?'W':'')).join(', ')}</div></span><span class="arr">›</span></button>`}).join(''):`<div class="empty">${p3all?'지난 기록이 없어요.':'이 헬스장 기록이 없어요.'}</div>`}
+ <button class="lnk g" style="margin-top:6px" data-act="p3all">${p3all?'이 헬스장 기록만 보기':'다른 장소 기록도 보기'}</button>`};
 let ordSid=null;
 const ordSheet=()=>{const s=sessOf(ordSid);if(!s){sheetFn=null;return''}
  return `${shHead('순서 바꾸기',null,['완료','subBack'])}${s.entries.map((en,i)=>{const ex=exOf(en.exerciseId);return `<div class="ord"><span class="mono mut">${i+1}</span><span style="font-weight:600">${esc(ex?ex.name:'삭제된 운동')}</span><button data-act="ordMv" data-i="${i}" data-d="-1" ${i===0?'disabled':''} aria-label="위로">▲</button><button data-act="ordMv" data-i="${i}" data-d="1" ${i===s.entries.length-1?'disabled':''} aria-label="아래로">▼</button></div>`}).join('')}`};
@@ -777,6 +787,7 @@ let preSid=null,preMin='30';
 const preTarget=()=>preSid==='draft'?(S.preDraft&&S.preDraft.date===today()?S.preDraft:(S.preDraft={date:today(),none:false,items:[]})):(sessOf(preSid)||{}).pre;
 const preSheet=()=>{const sp=S.settings.supps,pt=preTarget()||{none:false,items:[]};
  return `${shHead('보충제 기록')}
+ ${preSid!=='draft'&&hubSupps(sessOf(preSid)).length?`<div class="fld"><div class="lbl">비서(허브)가 기록한 것</div>${hubSupps(sessOf(preSid)).map(x=>`<div class="li" style="min-height:40px"><span class="tx">${esc(x.name)} <span class="mut small">${x.min==='during'?'운동 중':x.min+'분 전'}${x.caf?' · '+x.caf+'mg':''}</span></span><span class="small mut">허브</span></div>`).join('')}</div>`:''}
  ${(pt.items||[]).length?`<div class="fld"><div class="lbl">기록한 것</div>${pt.items.map(x=>`<div class="li" style="min-height:44px"><span class="tx">${esc(x.name)} <span class="mut small">${x.min==='during'?'운동 중':x.min!==''&&x.min!=null?esc(x.min)+'분 전':''}${+x.caf?' · '+esc(x.caf)+'mg':''}</span></span><button class="lnk g" data-act="rmPre" data-id="${x.id}">삭제</button></div>`).join('')}</div>`:''}
  <button class="opt" style="width:100%;border-bottom:1px solid var(--line)" data-act="noPre"><span class="cb ${pt.none?'on':''}">${pt.none?'✓':''}</span>오늘은 안 먹었어요</button>
  <div class="fld"><div class="lbl" style="margin-bottom:6px">언제 먹었나요?</div><div class="seg">${['0','15','30','45','60','during'].map(m=>`<button class="${preMin===m?'on':''}" data-act="preMin" data-v="${m}">${m==='during'?'운동 중':m+'분 전'}</button>`).join('')}</div>
@@ -1031,7 +1042,7 @@ const condSheet=()=>{if(!cd)cdNew('sleep');const v=cd,T=[['sleep','수면'],['ca
   <div class="row"><div class="fld" style="flex:2"><label class="lbl" for="cd_what">이름</label><input class="in" id="cd_what" value="${esc(v.what)}" placeholder="예: 아메리카노"></div><div class="fld" style="flex:1"><label class="lbl" for="cd_amt">카페인 mg</label><input class="in mono" id="cd_amt" inputmode="numeric" value="${esc(v.amt)}"></div></div>`}
  else if(v.tab==='drink'){h+=`<div class="fld"><div class="lbl" style="margin-bottom:6px">술</div><div class="chips" style="flex-wrap:wrap;margin-top:0">${DRINKS.map(n=>`<button class="${v.what===n?'on':''}" data-act="cdDrink" data-v="${n}">${n}</button>`).join('')}</div></div>
   <div class="row"><div class="fld" style="flex:1"><label class="lbl" for="cd_what">종류</label><input class="in" id="cd_what" value="${esc(v.what)}" placeholder="예: 소주"></div><div class="fld" style="flex:1"><label class="lbl" for="cd_amt">양</label><input class="in" id="cd_amt" value="${esc(v.amt)}" placeholder="예: 1.5병, 500cc×3"></div></div>`}
- else{h+=`<div class="fld"><div class="lbl" style="margin-bottom:6px">종류</div><div class="chips" style="flex-wrap:wrap;margin-top:0">${['컨디션','통증','세션RPE','메모'].map(n=>`<button class="${v.kind===n?'on':''}" data-act="cdKind" data-v="${n}">${n}</button>`).join('')}</div></div>
+ else{h+=`${v.kind==='보충제'?`<div class="fld"><label class="lbl" for="cd_time">시각</label><input type="time" class="in mono" id="cd_time" value="${esc(v.time)}"></div>`:''}<div class="fld"><div class="lbl" style="margin-bottom:6px">종류</div><div class="chips" style="flex-wrap:wrap;margin-top:0">${['컨디션','통증','세션RPE','보충제','메모'].map(n=>`<button class="${v.kind===n?'on':''}" data-act="cdKind" data-v="${n}">${n}</button>`).join('')}</div></div>
   <div class="row"><div class="fld" style="flex:2"><label class="lbl" for="cd_what">내용</label><input class="in" id="cd_what" value="${esc(v.what)}" placeholder="${v.kind==='통증'?'예: 왼쪽 어깨, 벤치 내릴 때':v.kind==='세션RPE'?'예: 하체 운동':'예: 피곤함'}"></div><div class="fld" style="flex:1"><label class="lbl" for="cd_amt">${v.kind==='통증'?'정도 1~10':v.kind==='세션RPE'?'RPE 1~10':v.kind==='컨디션'?'점수 1~5':'값'}</label><input class="in mono" id="cd_amt" value="${esc(v.amt)}"></div></div>`}
  h+=`<div class="fld"><label class="lbl" for="cd_memo">메모 (선택)</label><input class="in" id="cd_memo" value="${esc(v.memo)}"></div>
  <div class="bar2"><button data-act="closeSheet">닫기</button><button class="go" data-act="cdSave">저장</button></div>`;
@@ -1231,7 +1242,7 @@ async function driveBackup(force){const f=await driveFind();
  if(changed){try{await sheetSync()}catch(e){S.settings.lastDrive=S.settings.lastDrive||new Date().toISOString();save();throw new Error('드라이브 저장은 됐지만 시트 기록에 실패했어요: '+e.message)}}
  S.settings.lastDrive=new Date().toISOString();S.dirty={};save();return{changed,cp}}
 /* ---------- 연도별 시트 ---------- */
-const SHEET_TABS=['최근','요약','계획','Claude 계획','식단','목표','자주 먹는 음식','수면','컨디션 기록','체성분','세션','세트'];const CP_HEAD=['날짜','장소','운동','세트','메모','상태'];
+const SHEET_TABS=['최근','요약','계획','Claude 계획','식단','목표','자주 먹는 음식','수면','컨디션 기록','보충제 목록','체성분','세션','세트'];const CP_HEAD=['날짜','장소','운동','세트','메모','상태'];
 const DIET_HEAD=['날짜','끼니','음식','양','칼로리','탄수g','단백질g','지방g','메모','카페인mg'],SLEEP_HEAD=['날짜','취침','기상','수면시간','상태','만족도','메모','ID'],CLOG_HEAD=['날짜','시각','종류','내용','양','메모','ID'],GOAL_HEAD=['시작일','칼로리','단백질g','탄수g','지방g','메모'];
 const FOOD_HEAD=['음식명','별칭','기준량','칼로리','탄수g','단백질g','지방g','메모'];
 const KEEP_TABS={'Claude 계획':CP_HEAD,'식단':DIET_HEAD,'목표':GOAL_HEAD,'자주 먹는 음식':FOOD_HEAD,'수면':SLEEP_HEAD,'컨디션 기록':CLOG_HEAD};
@@ -1281,7 +1292,7 @@ async function sheetSync(){const years=new Set([String(new Date().getFullYear())
  for(const y of years){const id=await sheetFor(y),ys=done.filter(s=>s.date.slice(0,4)===y).sort(cmpSess),cur=y===String(new Date().getFullYear());
   await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchClear`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ranges:cur?SHEET_TABS.filter(t=>!KEEP_TABS[t]):['세션','세트']})});
   const data=[{range:"'세션'!A1",values:[H1,...ys.map(sessRow)]},{range:"'세트'!A1",values:[HS,...setRows(ys)]}];
-  if(cur)data.push({range:"'최근'!A1",values:[H1,...recent]},{range:"'요약'!A1",values:summaryRows()},{range:"'계획'!A1",values:planRows()},{range:"'체성분'!A1",values:[['날짜','체중kg','골격근량kg','체지방률%','메모','상체사진','하체사진'],...bodySorted().map(b=>[b.date,b.weight,b.muscle,b.fat,b.memo||'',b.up?'있음':'',b.low?'있음':''])]});
+  if(cur)data.push({range:"'최근'!A1",values:[H1,...recent]},{range:"'요약'!A1",values:summaryRows()},{range:"'계획'!A1",values:planRows()},{range:"'보충제 목록'!A1",values:[['이름','카페인mg'],...S.settings.supps.map(x=>[x.name,+x.caf||0])]},{range:"'체성분'!A1",values:[['날짜','체중kg','골격근량kg','체지방률%','메모','상체사진','하체사진'],...bodySorted().map(b=>[b.date,b.weight,b.muscle,b.fat,b.memo||'',b.up?'있음':'',b.low?'있음':''])]});
   await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data})})}
  S.settings.lastSheet=new Date().toISOString()}
 function modTs(t){const n=String(t||'').match(/\d+/g);if(!n||n.length<3)return 0;let[y,mo,d,h=0,mi=0,se=0]=n.map(Number);if(/오후|pm/i.test(t)&&h<12)h+=12;if(/오전|am/i.test(t)&&h===12)h=0;return new Date(y,mo-1,d,h,mi,se).getTime()||0}
@@ -1327,9 +1338,10 @@ const logsOn=(d,k)=>condAll().logs.filter(r=>r.date===d&&(!k||r.kind===k));
 function hrsOf(bed,wake){const m=x=>{const a=String(x||'').match(/(\d{1,2}):?(\d{2})/);return a?+a[1]*60+ +a[2]:null};const b=m(bed),w=m(wake);if(b==null||w==null)return '';let d=w-b;if(d<=0)d+=1440;return Math.round(d/6)/10}
 function cafDay(d){const items=[];((S.diet&&S.diet.rows)||[]).filter(r=>r.date===d&&r.caf>0).forEach(r=>items.push({n:r.food,mg:r.caf}));
  logsOn(d,'카페인').forEach(r=>items.push({n:r.what||'카페인',mg:numv(r.amt)}));
+ logsOn(d,'보충제').forEach(r=>{const mg=hubSuppCaf(r);if(mg)items.push({n:r.what||'보충제',mg})});
  S.sessions.filter(s=>s.date===d).forEach(s=>((s.pre&&s.pre.items)||[]).forEach(x=>{if(+x.caf)items.push({n:x.name,mg:+x.caf})}));
  return{total:items.reduce((a,x)=>a+x.mg,0),items}}
-function condBlock(d){const sl=sleepOn(d),cf=cafDay(d),dr=logsOn(d,'음주'),et=condAll().logs.filter(r=>r.date===d&&!['카페인','음주'].includes(r.kind));
+function condBlock(d){const sl=sleepOn(d),cf=cafDay(d),dr=logsOn(d,'음주'),et=condAll().logs.filter(r=>r.date===d&&!['카페인','음주'].includes(r.kind)).map(r=>r.kind==='보충제'?{...r,amt:r.memo||'',memo:''}:r);
  if(!sl&&!cf.total&&!dr.length&&!et.length)return '';const L=[];
  if(sl){const h=sl.hrs||hrsOf(sl.bed,sl.wake);L.push(`<div><b>수면</b> ${h?h+'시간':''} <span class="mut">(${esc(sl.bed||'?')}~${esc(sl.wake||'?')})</span>${sl.state?' · '+esc(sl.state):''}${sl.score?` · 만족 ${esc(sl.score)}/5`:''}${sl.pend?' <span class="mut">· 동기화 전</span>':''}</div>`)}
  if(cf.total)L.push(`<div><b>카페인</b> <span class="${cf.total>400?'red':''}">${Math.round(cf.total)}mg</span> <span class="mut">(${cf.items.map(x=>`${esc(x.n)} ${Math.round(x.mg)}`).join(', ')})</span></div>`);
@@ -1498,7 +1510,8 @@ const ACT={
  startAdd(){if(S.activeId){view='today';render();return}const pl=curPlace();if(!pl){toast('장소를 먼저 등록해 주세요');return}const s=newSession(pl.id);if(S.preDraft&&S.preDraft.date===today()){s.pre={none:S.preDraft.none,items:S.preDraft.items||[]};S.preDraft=null}
   addTab='place';addPart='전체';addSel=[];addQ='';save(s.id);requestWake();view='today';sheetFn=null;render();openSheet(addExSheet(s.id))},
  liveMenu(){const id=S.activeId;menuBox('오늘 운동',[{label:'텍스트 복사',attrs:`data-act="copyDay" data-sid="${id}" data-close="1"`},{label:'순서 바꾸기',attrs:`data-act="ordSheet" data-sid="${id}" data-close="1"`},{label:'시작·종료 시간 수정',attrs:`data-act="timeSheet" data-sid="${id}" data-close="1"`},{label:'운동 취소 (기록 지우기)',danger:true,attrs:`data-act="cancelSess" data-close="1"`}])},
- prev3(t){const c=ctx(t);if(!c)return;setBack=sheetFn;p3={sid:t.dataset.sid,ei:+t.dataset.ei};openSheet(prev3Sheet)},
+ p3all(){p3all=!p3all;render()},
+ prev3(t){p3all=false;const c=ctx(t);if(!c)return;setBack=sheetFn;p3={sid:t.dataset.sid,ei:+t.dataset.ei};openSheet(prev3Sheet)},
  prev3Pick(t){const c=ctxRaw(p3.sid,p3.ei);if(!c)return;const L=prev3List(c.ex.id,c.sess),src=L[+t.dataset.i];if(!src)return;fillFrom(c.sess,c.en,src);save(c.sess.plan?'plan':c.sess.id);backOrClose();toast(`${md(src.s.date)} 기록으로 채웠어요`)},
  ordSheet(t){setBack=sheetFn;ordSid=t.dataset.sid;openSheet(ordSheet)},
  ordMv(t){const s=sessOf(ordSid),i=+t.dataset.i,j=i+(+t.dataset.d);if(!s||j<0||j>=s.entries.length)return;[s.entries[i],s.entries[j]]=[s.entries[j],s.entries[i]];save(s.plan?'plan':s.id);render()},
@@ -1536,7 +1549,7 @@ const ACT={
  cdKind(t){readCd();cd.kind=t.dataset.v;render()},
  cdSave(){readCd();const v=cd;if(!v.date){toast('날짜를 넣어 주세요');return}let ent;
   if(v.tab==='sleep'){if(!v.bed||!v.wake){toast('취침·기상 시각을 넣어 주세요');return}ent={tab:'sleep',row:{id:uid(),date:v.date,bed:v.bed,wake:v.wake,hrs:hrsOf(v.bed,v.wake),state:v.st.join(', '),score:v.score,memo:v.memo.trim()}}}
-  else{const kind=v.tab==='caf'?'카페인':v.tab==='drink'?'음주':v.kind;if(!v.what.trim()&&!v.amt.trim()){toast('내용을 넣어 주세요');return}ent={tab:'log',row:{id:uid(),date:v.date,time:v.tab==='caf'?v.time:'',kind,what:v.what.trim(),amt:String(v.amt).trim(),memo:v.memo.trim()}}}
+  else{const kind=v.tab==='caf'?'카페인':v.tab==='drink'?'음주':v.kind;if(!v.what.trim()&&!v.amt.trim()){toast('내용을 넣어 주세요');return}ent={tab:'log',row:{id:uid(),date:v.date,time:v.tab==='caf'||v.kind==='보충제'?v.time:'',kind,what:v.what.trim(),amt:String(v.amt).trim(),memo:v.memo.trim()}}}
   S.condPend.push(ent);save('cond');const tab=v.tab,d=v.date;cdNew(tab);cd.date=d;render();toast('저장했어요 · 동기화하면 시트에 올라가요')},
  cdDel(t){S.condPend=S.condPend.filter(x=>x.row.id!==t.dataset.id);save('cond');render()},
  bodySheet(){openSheet(bodySheet)},foodSheet(){openSheet(foodSheet)},bdTab(t){bd.tab=t.dataset.v;render()},bdMetric(t){bd.metric=t.dataset.v;render()},bdPart(t){bd.part=t.dataset.v;render()},bdMode(t){bd.mode=t.dataset.v;render()},
