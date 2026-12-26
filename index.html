@@ -33,7 +33,7 @@ img.px{image-rendering:pixelated;display:block}
 h1,h2,h3{font-weight:700;margin:0}
 /* 상단 */
 .top{position:sticky;top:0;z-index:5;background:#fff;display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 12px) 16px 10px;border-bottom:1px solid var(--line)}
-.top h1{font:700 24px/1.2 var(--h);letter-spacing:-.01em}
+.top h1{font:700 24px/1.2 var(--h);letter-spacing:-.01em;white-space:nowrap}
 .top .sub{font-size:13px;color:var(--mut);margin-top:2px}
 .ib{min-width:40px;min-height:40px;display:inline-grid;place-items:center;color:var(--ink);font-weight:600}
 .ib svg{width:22px;height:22px}
@@ -301,7 +301,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.6.0', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.7.0', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -531,7 +531,7 @@ const shHead=(title,l,r)=>`<div class="sh"><button class="l" data-act="${l?l[1]:
 const dirtyN=()=>Object.keys(S.dirty||{}).length;
 let MODE='';try{MODE=localStorage.getItem('wlog.mode')||''}catch(e){}
 const isView=()=>MODE==='view';
-const modeChip=()=>MODE==='view'?`<span class="modechip v">보기용${S.settings.lastPull?' · '+md(S.settings.lastPull.slice(0,10))+' '+hm(S.settings.lastPull):''}</span>`:MODE==='rec'?'<span class="modechip">기록용</span>':'';
+const modeChip=()=>MODE==='view'?`<span class="modechip v">보기용</span>`:MODE==='rec'?'<span class="modechip">기록용</span>':'';
 const TOPS={},VIEWS={};
 
 /* ---------- 달력 ---------- */
@@ -539,7 +539,7 @@ function monthCount(){return memo('mc'+calMonth,()=>{const ms=S.sessions.filter(
  wd.forEach(d=>dayParts(d).forEach(p=>{pd[p]=(pd[p]||0)+1}));const gd=new Set(((S.golf&&S.golf.rows)||[]).filter(r=>r.date.slice(0,7)===calMonth&&r.date<=today()).map(r=>r.date));
  return{w:wd.size,g:gd.size,pd}})}
 TOPS.cal=()=>{const[y,m]=calMonth.split('-'),mc=monthCount();
- return `<div class="top"><button style="flex:1;text-align:left" data-act="calSumT"><h1>${y}년 ${+m}월</h1><div class="sub">웨이트 ${mc.w}일${mc.g?` · 골프 ${mc.g}일`:''} ${calSum?'▴':'▾'}</div></button>${modeChip()}${S.settings.gClientId?`<button class="ib" style="flex-direction:column;min-width:44px;gap:0;color:${!isView()&&dirtyN()?'var(--red)':'var(--ink)'}" data-act="${isView()?'driveDown':'driveUp'}" aria-label="동기화">${svg('ref','width:20px;height:20px')}<span style="font:600 9px var(--b);color:var(--mut)">${S.settings.lastDrive||S.settings.lastPull?hm(isView()?(S.settings.lastPull||S.settings.lastDrive):S.settings.lastDrive):'동기화'}</span></button>`:''}
+ return `<div class="top"><button style="flex:1;text-align:left;min-width:0" data-act="calSumT"><h1>${y}년 ${+m}월</h1><div class="sub">웨이트 ${mc.w}일${mc.g?` · 골프 ${mc.g}일`:''} ${calSum?'▴':'▾'}</div></button>${modeChip()}${S.settings.gClientId?`<button class="ib" style="flex-direction:column;min-width:44px;gap:0;color:${!isView()&&dirtyN()?'var(--red)':'var(--ink)'}" data-act="${isView()?'driveDown':'driveUp'}" aria-label="동기화">${svg('ref','width:20px;height:20px')}<span style="font:600 9px var(--b);color:var(--mut)">${S.settings.lastDrive||S.settings.lastPull?hm(isView()?(S.settings.lastPull||S.settings.lastDrive):S.settings.lastDrive):'동기화'}</span></button>`:''}
  <button class="lnk" style="min-height:40px;color:var(--ink)" data-act="calToday">오늘</button><button class="ib" data-act="month" data-d="-1" aria-label="이전 달">${svg('l')}</button><button class="ib" data-act="month" data-d="1" aria-label="다음 달">${svg('r')}</button></div>`};
 function cellChips(ds){const td=today(),L=[];
  dayParts(ds).forEach(p=>L.push(pchip(p)));
@@ -873,7 +873,10 @@ function meetSuggest(m,k){const e1=meetBest(k),inc=meetInc(m);if(!e1)return['','
  const ex=liftEx(k,m.placeId),g=ex&&S.goals.find(g=>!g.doneAt&&g.mode==='actual'&&S.exercises.some(e=>e.id===g.exId&&e.lift===k));if(g&&g.target>a[1]&&g.target<=e1*1.05)a[2]=g.target;if(a[1]<=a[0])a[1]=a[0]+inc;if(a[2]<=a[1])a[2]=a[1]+inc;return a}
 function plates(w,bar=20){let r=(w-bar)/2;if(r<0)return '';const P=[25,20,15,10,5,2.5,1.25],o=[];for(const p of P){while(r>=p-1e-9){o.push(p);r-=p}}return o.length?o.map(fmt).join(' + ')+(r>0.01?` (+${fmt(Math.round(r*100)/100)})`:''):'빈 바'}
 function warmups(w,inc){return[[.4,5],[.6,3],[.75,2],[.85,1]].map(([p,r])=>`${fmt(Math.max(20,rnd(w*p,inc)))}×${r}`).join(' → ')}
-function meetCur(m){for(let li=0;li<m.lifts.length;li++){const k=m.lifts[li],r=m.res[k]||[];if(m.skip&&m.skip[k])continue;if(r.length<3)return{li,k,ai:r.length}}return null}
+function meetCur(m){for(let li=0;li<m.lifts.length;li++){const k=m.lifts[li],r=m.res[k]||[];if(m.skip&&m.skip[k])continue;if(r.length<3)return{li,k,ai:r.length,wu:!r.length&&!(m.wuDone&&m.wuDone[k])}}return null}
+function wuGen(m,k){const w1=+((m.plan[k]||[])[0]||0),inc=meetInc(m);if(!w1)return[{w:20,r:10}];const L=[{w:20,r:10}];for(const[p,r]of[[.4,5],[.6,3],[.75,2],[.85,1]]){const w=Math.max(20,rnd(w1*p,inc));if(!L.some(x=>x.w===w))L.push({w,r})}return L}
+function wuOf(m,k){m.wu=m.wu||{};return m.wu[k]||(m.wu[k]=wuGen(m,k))}
+function wuRead(m,k){const L=wuOf(m,k);L.forEach((x,i)=>{const a=$('#mw_w_'+i),b=$('#mw_r_'+i);if(a){const v=parseFloat(a.value.replace(',','.'));if(v>0)x.w=v}if(b){const v=parseInt(b.value);if(v>0)x.r=v}});return L}
 function meetTot(m){const best={};for(const k of m.lifts){const ok=(m.res[k]||[]).filter(x=>x.ok).map(x=>x.w);best[k]=ok.length?Math.max(...ok):0}return{best,total:Object.values(best).reduce((a,b)=>a+b,0)}}
 function meetText(m){const t=meetTot(m),L=[`${m.date} ${m.name||'1RM 측정'} @${(placeOf(m.placeId)||{}).name||''}`];
  for(const k of m.lifts){const r=m.res[k]||[];L.push(`${LIFTS[k]}: ${r.map((x,i)=>`${i+1}차 ${fmt(x.w)}${x.ok?'○':'×'}`).join(', ')||'기록 없음'} → 최고 ${t.best[k]?fmt(t.best[k])+'kg':'-'}`)}
@@ -904,6 +907,14 @@ const meetSheet=id=>()=>{const m=meetOf(id);if(!m){sheetFn=null;return''}const i
 function readMeet(m){const g=id=>$('#'+id);if(g('mt_date'))m.date=g('mt_date').value||m.date;if(g('mt_name'))m.name=g('mt_name').value.trim();if(g('mt_place'))m.placeId=g('mt_place').value;
  document.querySelectorAll('[data-f="mtAtt"]').forEach(el=>{const k=el.dataset.k;m.plan[k]=m.plan[k]||['','',''];const v=parseFloat(el.value.replace(',','.'));m.plan[k][+el.dataset.i]=v>0?v:''})}
 const meetRunSheet=id=>()=>{const m=meetOf(id);if(!m){sheetFn=null;return''}const c=meetCur(m),inc=meetInc(m);
+ if(c&&c.wu){const L=wuOf(m,c.k),w1=+((m.plan[c.k]||[])[0]||0),nd=L.filter(x=>x.done).length;
+  return `${shHead(`${LIFTS[c.k]} 웜업`,['닫기','closeSheet'],['종료','meetEndAsk'])}
+  <div class="lbl" style="margin-top:12px">${c.li+1}/${m.lifts.length} 종목 · 1차 ${fmt(w1)}kg 전 웜업 · ${nd}/${L.length} 완료</div>
+  ${m.restAt?`<div style="margin-top:8px;font:700 22px var(--b)" data-mrest="${m.restAt}" data-mt="120">휴식 0:00</div>`:''}
+  ${L.map((x,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:center;gap:8px"><span class="mono mut" style="width:18px">${i+1}</span><input class="in mono" id="mw_w_${i}" inputmode="decimal" value="${fmt(x.w)}" style="flex:1;min-width:0"><span class="mut small">kg ×</span><input class="in mono" id="mw_r_${i}" inputmode="numeric" value="${x.r}" style="width:52px"><button class="btn sm ${x.done?'pri':''}" style="min-width:64px" data-act="mwDone" data-i="${i}" data-id="${m.id}">${x.done?'✓ 완료':'완료'}</button><button class="ib" aria-label="삭제" data-act="mwDel" data-i="${i}" data-id="${m.id}">×</button></div><div class="small mut" style="margin:2px 0 0 26px">한쪽 원판 ${plates(x.w)}</div></div>`).join('')}
+  <button class="lnk" style="display:block;margin:6px 0" data-act="mwAdd" data-id="${m.id}">＋ 세트 추가</button>
+  <button class="btn pri xl full" style="margin-top:8px" data-act="mwGo" data-id="${m.id}">1차 시기로 · ${fmt(w1)}kg</button>
+  <p class="note">웜업 세트는 기록에 웜업으로 저장되고 1RM 계산에는 들어가지 않아요. 휴식은 세트마다 2분 기준이에요.</p>`}
  if(!c)return `${shHead('모든 시기 끝')}${stageHTML()}<div class="empty"><b style="color:var(--ink);font-size:18px">합계 ${fmt(meetTot(m).total)}kg</b><br>${m.lifts.map(k=>`${LIFTS[k]} ${fmt(meetTot(m).best[k])}`).join(' · ')}</div><button class="btn pri xl full" data-act="meetEnd" data-id="${m.id}">결과 저장하고 끝내기</button>`;
  const w=m.next!=null?m.next:((m.plan[c.k]||[])[c.ai]||''),r=m.res[c.k]||[];
  let h=`${shHead(`${LIFTS[c.k]} ${c.ai+1}차`,['닫기','closeSheet'],['종료','meetEndAsk'])}${stageHTML()}
@@ -917,11 +928,11 @@ const meetRunSheet=id=>()=>{const m=meetOf(id);if(!m){sheetFn=null;return''}cons
  h+=`<div class="row" style="margin-top:10px">${r.length?`<button class="btn sm" data-act="mtUndo" data-id="${m.id}">마지막 시기 되돌리기</button>`:''}<button class="btn sm" data-act="mtSkip" data-id="${m.id}">${LIFTS[c.k]} 남은 시기 건너뛰기</button></div>
  <p class="note">성공하면 계획한 다음 무게로, 실패하면 같은 무게로 다음 시기를 잡아요. ＋/−로 ${fmt(inc)}kg씩 바꿀 수 있어요.</p>`;
  return h};
-function meetSession(m){const ts=m.lifts.flatMap(k=>(m.res[k]||[]).map(x=>x.at)).filter(Boolean),t0=Math.min(...ts),t1=Math.max(...ts);
+function meetSession(m){const wd=k=>((m.wu||{})[k]||[]).filter(x=>x.done),ts=m.lifts.flatMap(k=>[...(m.res[k]||[]).map(x=>x.at),...wd(k).map(x=>x.at)]).filter(Boolean),t0=Math.min(...ts),t1=Math.max(...ts);
  const s={id:uid(),date:m.date,placeId:m.placeId,startAt:t0,t0,t1,t0m:true,t1m:true,meetId:m.id,entries:[],pre:{none:false,items:[]}};
- for(const k of m.lifts){const r=m.res[k]||[];if(!r.length)continue;const ex=liftEx(k,m.placeId);if(!ex)continue;const best=meetTot(m).best[k];let bi=-1;
+ for(const k of m.lifts){const r=m.res[k]||[],W=wd(k);if(!r.length&&!W.length)continue;const ex=liftEx(k,m.placeId);if(!ex)continue;const best=meetTot(m).best[k];let bi=-1;
   const sets=r.map((x,i)=>{if(x.ok&&x.w===best&&bi<0)bi=i;return{id:uid(),w:x.w,r:x.ok?1:0,tag:'work',done:true,doneAt:x.at,note:`대회 ${i+1}차 ${x.ok?'성공':'실패'}`}});if(bi>=0)sets[bi].tag='base';
-  s.entries.push({id:uid(),exerciseId:ex.id,sets})}
+  s.entries.push({id:uid(),exerciseId:ex.id,sets:[...W.map(x=>({id:uid(),w:x.w,r:x.r,tag:'warmup',done:true,doneAt:x.at,note:'대회 웜업'})),...sets]})}
  return s}
 /* ---------- 대회 무대 연출 ---------- */
 const MSP={"squat":[[0,278,250,0,89.3],[280,278,238,0,86.8],[560,278,219,0,82.6],[840,278,190,0,81.8],[1120,278,220,0,84.0],[1400,278,250,0,89.3]],"bench":[[0,258,285,0,13.0],[260,257,246,0,27.7],[519,258,231,0,58.9],[779,258,246,0,44.0],[1039,258,246,0,13.6],[1299,258,285,0,13.0]],"deadlift":[[0,278,198,0,180.7],[280,278,222,1,189.4],[560,278,237,0,175.2],[840,278,262,0,177.0],[1120,278,275,0,180.1],[1400,278,231,0,181.0]],"result":[[0,155,249,0,56.4],[157,166,203,-44,70.1],[325,162,228,0,88.2],[489,135,235,0,72.2],[626,105,210,-6,172.5],[733,110,248,0,144.5]],"referee":[[0,60,90,0,75.0],[62,83,118,0,51.1],[147,83,118,0,51.3]],"crowd":[[0,736,92,8,68.7],[738,743,106,0,37.9],[1483,750,87,-15,42.7]]},MI={};
@@ -1254,7 +1265,7 @@ const pushSub=()=>{try{return JSON.parse(localStorage.getItem('wlog.push')||'nul
 const pushBase=()=>(S.settings.pushUrl||'').trim().replace(/\/+$/,'');
 const pushOn=()=>!!(pushSub()&&pushBase());
 function pushJobs(){const J=[],now=Date.now(),t=S.timer;
- const lm=liveMeet();if(lm&&lm.restAt){const end=lm.restAt+(lm.rest||300)*1000,c=meetCur(lm);if(end-60000>now)J.push({at:end-60000,title:'1분 뒤 다음 시기',body:c?`${LIFTS[c.k]} ${c.ai+1}차 준비`:'',tag:'meet'});if(end>now)J.push({at:end,title:'다음 시기 시작',body:c?`${LIFTS[c.k]} ${c.ai+1}차`:'',tag:'meet'})}
+ const lm=liveMeet();if(lm&&lm.restAt){const c=meetCur(lm);if(c&&c.wu){const end=lm.restAt+120000;if(end>now)J.push({at:end,title:'휴식 끝',body:`${LIFTS[c.k]} 웜업 다음 세트`,tag:'meet'})}else{const end=lm.restAt+(lm.rest||300)*1000;if(end-60000>now)J.push({at:end-60000,title:'1분 뒤 다음 시기',body:c?`${LIFTS[c.k]} ${c.ai+1}차 준비`:'',tag:'meet'});if(end>now)J.push({at:end,title:'다음 시기 시작',body:c?`${LIFTS[c.k]} ${c.ai+1}차`:'',tag:'meet'})}}
  if(t&&S.activeId){const end=t.start+t.target*1000;if(S.settings.preAlert&&end-10000>now)J.push({at:end-10000,title:'휴식 10초 남았어요',body:'다음 세트 준비',tag:'rest'});if(end>now)J.push({at:end,title:'휴식 끝',body:'다음 세트를 시작하세요',tag:'rest'})}
  const r=S.crun;if(r&&!r.paused){let at=r.segT0;for(let i=r.i;i<r.plan.length;i++){at+=(+r.plan[i].min||0)*60000;const nx=r.plan[i+1];
    if(S.settings.preAlert&&at-10000>now)J.push({at:at-10000,title:nx?'10초 뒤 구간 전환':'10초 뒤 유산소 끝',body:nx?`다음: ${nx.speed?nx.speed+'km/h · ':''}${nx.min}분${+nx.inc?' · 경사 '+nx.inc+'%':''}`:'마무리 준비',tag:'cardio'});
@@ -1534,15 +1545,19 @@ const ACT={
   if(S.activeId){toast('진행 중인 운동을 먼저 끝내 주세요');return}if(liveMeet()){toast('이미 진행 중인 측정이 있어요');return}
   m.status='live';m.res={};m.next=null;m.restAt=0;save('meet');requestWake();unlockAudio();openSheet(meetRunSheet(m.id));setTimeout(stageLoop,0)},
  mtW(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c)return;const base=m.next!=null?m.next:+((m.plan[c.k]||[])[c.ai]||0);m.next=Math.max(20,base+meetInc(m)*(+t.dataset.d));save('meet');render()},
+ mwDone(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c||!c.wu)return;const L=wuRead(m,c.k),x=L[+t.dataset.i];if(!x)return;x.done=!x.done;if(x.done){x.at=Date.now();m.restAt=x.at}else delete x.at;save('meet');armTimers();render()},
+ mwAdd(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c||!c.wu)return;const L=wuRead(m,c.k),l=L[L.length-1];L.push({w:l?l.w:20,r:1});save('meet');render()},
+ mwDel(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c||!c.wu)return;const L=wuRead(m,c.k);L.splice(+t.dataset.i,1);save('meet');render()},
+ mwGo(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c||!c.wu)return;wuRead(m,c.k);(m.wuDone=m.wuDone||{})[c.k]=true;save('meet');armTimers();render();setTimeout(stageLoop,0)},
  mtSkipAnim(){if(!mAnim)return;const t=performance.now()-mAnim.t0;if(t<2400)mAnim.t0=performance.now()-2400;else mAnim=null},
- mtRes(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c)return;if(mAnim&&performance.now()-mAnim.t0<2400)return;const w=m.next!=null?m.next:+((m.plan[c.k]||[])[c.ai]||0);if(!w){toast('무게를 넣어 주세요');return}
+ mtRes(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c||c.wu)return;if(mAnim&&performance.now()-mAnim.t0<2400)return;const w=m.next!=null?m.next:+((m.plan[c.k]||[])[c.ai]||0);if(!w){toast('무게를 넣어 주세요');return}
   const ok=t.dataset.ok==='1';(m.res[c.k]=m.res[c.k]||[]).push({w,ok,at:Date.now()});mAnim={id:m.id,k:c.k,w,ok,ai:c.ai,t0:performance.now()};try{navigator.vibrate&&navigator.vibrate(ok?[60,60,120]:200)}catch(e){}m.next=null;
   const pl=m.plan[c.k]||(m.plan[c.k]=['','','']);const ni=c.ai+1;if(ni<3){if(ok){if(!(+pl[ni]>w))pl[ni]=w+meetInc(m)}else{if(!(+pl[ni])||+pl[ni]>w)m.next=w}}
   m.restAt=meetCur(m)?Date.now():0;save('meet');armTimers();render();stageLoop()},
  mtUndo(t){const m=meetOf(t.dataset.id);let lk=null;for(const k of [...m.lifts].reverse()){if((m.res[k]||[]).length){lk=k;break}}if(!lk)return;m.res[lk].pop();if(m.skip)delete m.skip[lk];m.next=null;m.restAt=0;save('meet');armTimers();render()},
  mtSkip(t){const m=meetOf(t.dataset.id),c=meetCur(m);if(!c)return;confirmBox(`${LIFTS[c.k]} 남은 시기를 건너뛸까요?`,'','건너뛰기',()=>{(m.skip=m.skip||{})[c.k]=true;m.next=null;m.restAt=0;save('meet');armTimers();render()})},
  meetEndAsk(){const m=liveMeet();if(!m)return;confirmBox('측정을 끝낼까요?','지금까지 결과를 저장해요. 남은 시기는 기록하지 않아요.','끝내기',()=>ACT.meetEnd({dataset:{id:m.id}}))},
- meetEnd(t){const m=meetOf(t.dataset.id);if(!m)return;m.status='done';m.restAt=0;const has=m.lifts.some(k=>(m.res[k]||[]).length);
+ meetEnd(t){const m=meetOf(t.dataset.id);if(!m)return;m.status='done';m.restAt=0;const has=m.lifts.some(k=>(m.res[k]||[]).length||((m.wu||{})[k]||[]).some(x=>x.done));
   if(has){const s=meetSession(m);S.sessions.push(s);m.sessId=s.id;save(s.id);
    const won=[];for(const g of S.goals){if(g.doneAt)continue;const ex=exOf(g.exId);if(!ex||!ex.lift||!m.lifts.includes(ex.lift))continue;const b=meetTot(m).best[ex.lift];if(b&&(g.mode==='actual'?b>=g.target:b*(1+1/30)>=g.target)){g.doneAt=m.date;won.push(`${ex.name} ${fmt(g.target)}kg`)}}
    if(won.length)setTimeout(()=>confirmBox('YEAH BUDDY! 목표 달성',won.join(', '),'좋아요',null),300)}
