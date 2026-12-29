@@ -301,7 +301,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.7.0', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.8.0', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -969,7 +969,24 @@ function drawStage(cv){const ctx=cv.getContext('2d'),m=meetOf(mDraftM)||liveMeet
  const ci=judged?(A.ok?(Math.floor(t/220)%2?1:0):2):0,cm=MSP.crowd[ci];sprite(ctx,'crowd',ci,380,545,780/cm[1])}
 function stageLoop(){if(mRaf)return;const f=()=>{const cv=document.getElementById('mstage');if(!cv){mRaf=0;return}try{drawStage(cv)}catch(e){}mRaf=requestAnimationFrame(f)};mRaf=requestAnimationFrame(f)}
 /* ---------- 성장 ---------- */
-let gM='e1';
+let gM='e1',gPR=(()=>{try{return localStorage.getItem('wlog.prv')==='1'}catch(e){return false}})(),prSel=-1;
+function prPts(ex,months){const from=new Date();from.setMonth(from.getMonth()-(+months));const fs=ymd(from);let mx=0,before=0;const out=[];
+ for(const s of S.sessions.filter(s=>s.id!==S.activeId).sort(cmpSess)){const en=s.entries.find(e=>e.exerciseId===ex.id);if(!en)continue;let bs=null,v=0;
+  for(const x of valid(en)){if(x.tag==='warmup')continue;const e=e1rm(x.w,x.r);if(e>v){v=e;bs=x}}
+  if(v>mx+1e-9){if(s.date>=fs)out.push({d:s.date,v,prev:mx,set:bs,s,meet:!!s.meetId});else before=v;mx=v}}
+ return{pts:out,before}}
+function prChart(ex,months){const{pts,before}=prPts(ex,months);if(!pts.length)return `<div class="empty" style="padding:16px">이 기간에 최고 기록 갱신이 없어요.${before?`<br>현재 최고 ${fmt(r1(before))}kg`:''}</div>`;
+ const P=before?[{d:'',v:before,base:1},...pts]:pts,W=380,H=140,vs=P.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),rg=(mx-mn)||1,n=P.length,X=i=>n>1?8+i/(n-1)*(W-24):W/2,Y=v=>118-(v-mn)/rg*96;
+ const last=pts[pts.length-1],gain=last.v-(before||pts[0].v);if(prSel<0||prSel>=pts.length)prSel=pts.length-1;const sel=pts[prSel],si=P.indexOf(sel);
+ let d='';P.forEach((p,i)=>{d+=i?` L${X(i)},${Y(P[i-1].v)} L${X(i)},${Y(p.v)}`:`M${X(i)},${Y(p.v)}`});d+=` L${W-4},${Y(last.v)}`;
+ let h=`<div class="row" style="align-items:baseline;margin-top:10px"><span style="font:700 30px/1 var(--b)">${fmt(r1(last.v))}</span><span class="mut">kg</span><span class="${gain>0?'red':'mut'}" style="font-weight:700;margin-left:auto">${gain>0?'▲ '+fmt(r1(gain)):''}</span></div>`;
+ h+=`<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(ex.name)} 최고 갱신">${[22,70,118].map(y=>`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#E3E8EF"/>`).join('')}<path d="${d}" fill="none" stroke="#1859E7" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+ ${P.map((p,i)=>p.base?`<circle cx="${X(i)}" cy="${Y(p.v)}" r="2.5" fill="#fff" stroke="#9AA4B2" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`:p.meet?`<text x="${X(i)}" y="${Y(p.v)+5}" text-anchor="middle" font-size="${i===si?17:13}" fill="${i===si?'#E5484D':'#F5B400'}" stroke="#fff" stroke-width=".6" data-act="prPick" data-i="${i-(before?1:0)}">★</text>`:`<circle cx="${X(i)}" cy="${Y(p.v)}" r="${i===si?4.5:3}" fill="${i===si?'#1859E7':'#fff'}" stroke="#1859E7" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`).join('')}
+ ${P.map((p,i)=>p.base?'':`<rect x="${X(i)-12}" y="0" width="24" height="${H}" fill="transparent" data-act="prPick" data-i="${i-(before?1:0)}"/>`).join('')}</svg>
+ <div class="row mut" style="font-size:11px;justify-content:space-between"><span>${before?'기간 전 최고 '+fmt(r1(before)):md(pts[0].d)}</span><span>갱신 ${pts.length}회${pts.some(p=>p.meet)?' · ★ 대회':''}</span><span>${md(last.d)}</span></div>
+ <div class="coach" style="margin-top:8px"><span><b>${md(sel.d)} (${dow(sel.d)})${sel.meet?' ★ 대회':''}</b> · ${sel.set?setTxt(ex,sel.set):''} → e1RM <b>${fmt(r1(sel.v))}kg</b>${sel.prev?` <span class="red">(+${fmt(r1(sel.v-sel.prev))})</span>`:' (첫 기록)'}</span></div>`;
+ h+=`<div class="sec" style="font-size:15px">최고 갱신 기록</div><div class="gt hd"><span>날짜</span><span>세트</span><span>e1RM</span><span style="text-align:right">상승</span></div>`+pts.slice().reverse().slice(0,10).map((p,i)=>`<div class="gt ${i===0?'last':''}"><span class="mut">${md(p.d)}</span><span class="s">${p.set?setTxt(ex,p.set):''}${p.meet?' ★':''}</span><span>${fmt(r1(p.v))}</span><span class="red" style="text-align:right">${p.prev?'+'+fmt(r1(p.v-p.prev)):''}</span></div>`).join('');
+ return h}
 const METRICS={weight:[['e1','예상 1RM'],['base','기준세트 무게']],bw:[['reps','최고 횟수']],cardio:[['dist','거리'],['speed','속도']]};
 function trendPts(ex,months,metric){const from=new Date();from.setMonth(from.getMonth()-(+months));const fs=ymd(from);
  return S.sessions.filter(s=>s.date>=fs&&s.id!==S.activeId).sort(cmpSess).map(s=>{const en=s.entries.find(e=>e.exerciseId===ex.id);if(!en||!entryDone(en,ex))return null;let v=0;
@@ -995,9 +1012,11 @@ VIEWS.growth=()=>{
  const opts=[...new Set([...xs,ex])];
  h+=`<div class="sec" style="border-bottom-color:var(--line)"><select class="in" style="flex:1;font:700 16px var(--b);border:0;padding:4px 22px 4px 0" data-f="gEx" aria-label="운동 선택">${opts.map(e=>`<option value="${e.id}" ${e.id===gEx?'selected':''}>${esc(e.name)}${S.exercises.filter(x=>x.name===e.name&&!x.hidden).length>1?' · '+esc((placeOf(e.placeId)||{}).name||''):''}</option>`).join('')}</select></div>`;
  if(ms.length>1)h+=`<div class="seg" style="margin-top:8px">${ms.map(([k,l])=>`<button class="${gM===k?'on':''}" data-act="gM" data-v="${k}">${l}</button>`).join('')}</div>`;
+ const prOn=ex.type==='weight'&&gM==='e1';
  h+=`<div class="tl">${[['1','1개월'],['3','3개월'],['6','6개월'],['12','1년']].map(([k,l])=>`<button class="${gP===k?'on':''}" data-act="gP" data-v="${k}">${l}</button>`).join('')}</div>`;
+ if(prOn)h+=`<div class="seg" style="margin-top:8px"><button class="${gPR?'':'on'}" data-act="gPRv" data-v="0">전체</button><button class="${gPR?'on':''}" data-act="gPRv" data-v="1">최고 갱신</button></div>`;
  const pts=trendPts(ex,gP,gM),goal=(S.goals.find(g=>g.exId===ex.id&&!g.doneAt&&((g.mode==='e1rm')===(gM==='e1')))||{}).target;
- h+=chartSVG(pts,ex,gM,ex.type==='weight'?goal:0)+baseTable(ex,pts);
+ h+=prOn&&gPR?prChart(ex,gP)+baseTable(ex,pts):chartSVG(pts,ex,gM,ex.type==='weight'?goal:0)+baseTable(ex,pts);
  // 부위별 주간 본세트
  const wk=[];const now=new Date();now.setHours(0,0,0,0);const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
  for(let i=5;i>=0;i--){const a=new Date(mon);a.setDate(mon.getDate()-7*i);const b=new Date(a);b.setDate(a.getDate()+7);const as=ymd(a),bs=ymd(b),pv={};
@@ -1672,7 +1691,7 @@ ${meetText(m)}`,url=(S.settings.claudeUrl||'').trim()||'https://claude.ai/new';t
  umSet(t){closeModal();const p=sessOf(t.dataset.sid);if(!p)return;const i=+t.dataset.i,u=p.unmatched[i],ex=exOf(t.dataset.id);if(!u||!ex)return;const sets=parseSetsTxt(u.sets,ex);p.entries.push({id:uid(),exerciseId:ex.id,sets:sets.length?sets:[{id:uid(),w:'',r:'',tag:'work',done:false}]});p.unmatched.splice(i,1);save('plan');render()},
  umDel(t){const p=sessOf(t.dataset.sid);if(!p)return;p.unmatched.splice(+t.dataset.i,1);save('plan');render()},
  gM(t){gM=t.dataset.v;render()},
- gSel(t,e){if(e&&e.target.closest('[data-act="goalMenu"]'))return;gEx=t.dataset.v;render()},
+ gSel(t,e){if(e&&e.target.closest('[data-act="goalMenu"]'))return;gEx=t.dataset.v;prSel=-1;render()},
  goalMenu(t){const g=S.goals.find(x=>x.id===t.dataset.id);if(!g)return;const ex=exOf(g.exId);menuBox(`${ex?ex.name:''} ${fmt(g.target)}kg`,[{label:'목표 삭제',danger:true,attrs:`data-act="delGoal" data-id="${g.id}"`}])},
  xdM(t){xdM=t.dataset.v;render()},xdP(t){xdP=t.dataset.v;render()},
  plToggle(t){const id=t.dataset.v,cur=curPlace();openPl[id]=!(openPl[id]??(id===(cur&&cur.id)));render()},
@@ -1756,7 +1775,9 @@ ${meetText(m)}`,url=(S.settings.claudeUrl||'').trim()||'https://claude.ai/new';t
  crStop(){confirmBox('유산소를 종료할까요?','지금까지 한 시간과 거리로 기록해요.','종료',()=>crunFinish())},
  addSeg(t){const c=ctx(t);if(!c)return;const g=c.en.cardio.segs,l=g[g.length-1];g.push({id:uid(),speed:l?l.speed:'',min:''});save(c.sess.id);render()},
  rmSeg(t){const c=ctx(t);if(!c)return;c.en.cardio.segs.splice(+t.dataset.i,1);save(c.sess.id);render()},
- gP(t){gP=t.dataset.v;render()},
+ gP(t){gP=t.dataset.v;prSel=-1;render()},
+ gPRv(t){gPR=t.dataset.v==='1';prSel=-1;try{localStorage.setItem('wlog.prv',gPR?'1':'0')}catch(e){}render()},
+ prPick(t){prSel=+t.dataset.i;render()},
  fav(t){const e=exOf(t.dataset.id);if(!e)return;e.fav=!e.fav;save('ex');render()},
  exForm(t){const back=sheetFn,sid=t.dataset.sid;exFormBack=sid?addExSheet(sid):(t.dataset.id?back:null);const pre={};if(t.dataset.preset)pre.placeId=t.dataset.preset;if(t.dataset.ppart)pre.part=t.dataset.ppart;exDraft=exDraftFrom(t.dataset.id,pre);openSheet(exFormSheet)},
  exFormCancel(){const b=exFormBack;exFormBack=null;exDraft=null;b?openSheet(b):closeSheet()},
@@ -1847,7 +1868,7 @@ document.addEventListener('input',e=>{const t=e.target,f=t.dataset.f;if(!f)retur
 document.addEventListener('change',e=>{const t=e.target,f=t.dataset.f;if(!f)return;
  if(f==='date'){const s=sessOf(t.dataset.sid);if(s&&t.value){s.date=t.value;save(s.id);render()}}
  else if(f==='expFrom'){exp.from=t.value;render()}else if(f==='expTo'){exp.to=t.value;render()}
- else if(f==='gEx'){gEx=t.value;render()}
+ else if(f==='gEx'){gEx=t.value;prSel=-1;render()}
  else if(f==='fPlace'){readExDraft();exDraft.machineId='';exDraft.newM=null;render()}
  else if(f==='bdA'){bd.a=t.value;render()}else if(f==='bdB'){bd.b=t.value;render()}
  else if(f==='planDate'){const p=sessOf(t.dataset.sid);if(p&&t.value){p.date=t.value;save('plan');render()}}
