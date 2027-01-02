@@ -220,6 +220,8 @@ select.in{appearance:none;-webkit-appearance:none;background:url("data:image/svg
 .mhd{font:700 13px var(--b);color:var(--mut);padding:20px 0 6px}
 /* 성장 */
 .chart{width:100%;height:130px;display:block;margin-top:10px}
+.dwk summary::-webkit-details-marker{display:none}
+.dwk[open] summary{background:var(--pale)}
 .gt{display:grid;grid-template-columns:52px minmax(0,1fr) 64px 46px;align-items:center;min-height:34px;border-bottom:1px solid var(--line);font:600 13px var(--b)}
 .gt.hd{font-size:11px;color:var(--mut);border-bottom:1px solid var(--line2);min-height:0;padding:6px 0}
 .gt.last .s{background:var(--hl);padding:0 3px;justify-self:start}
@@ -302,7 +304,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.9.0', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.9.1', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -1507,10 +1509,16 @@ function dietHTML(d,t){const g=dietGoal(d),byM={};t.rows.forEach(r=>{const m=MEA
  const pct=g&&g.kcal?Math.min(100,t.kcal/g.kcal*100):0;
  return `<details class="blk2" style="padding:10px 0"><summary style="list-style:none;cursor:pointer"><div class="hd2"><span class="tagx" style="background:#FFF0BD;color:#7A5B00">식단</span><span style="font-weight:600;font-size:14px">${dietLine(t,g)}</span></div>${g&&g.kcal?`<div style="height:4px;background:var(--line);margin-top:6px;border-radius:2px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:${t.kcal>g.kcal*1.05?'var(--red)':'var(--blue)'}"></i></div>`:''}</summary>
  ${Object.entries(byM).map(([m,L])=>`<div class="small" style="margin-top:6px"><b>${esc(m)}</b> ${L.map(r=>`${esc(r.food)}${r.amt?' '+esc(r.amt):''} <span class="mut">${Math.round(r.kcal)}kcal</span>`).join(', ')}</div>`).join('')}<div class="note">Claude가 시트에 적은 내용이에요. 수정은 Claude에게 말로 해 주세요.</div></details>`}
-function dietGrowth(){const rows=(S.diet&&S.diet.rows)||[];if(!rows.length&&!((S.diet&&S.diet.goals)||[]).length)return '';const now=new Date();now.setHours(0,0,0,0);const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));const B=bodySorted(),g=dietGoal(today());
- let h=`<div class="sec" style="font-size:15px">식단 · 체중 <span class="lbl">주간 평균 · 기록한 날 기준</span></div>${g?`<p class="note">현재 목표 ${g.kcal?Math.round(g.kcal).toLocaleString()+'kcal':''}${g.p?' · 단백질 '+Math.round(g.p)+'g':''}${g.memo?' · '+esc(g.memo):''} (${md(g.from)}~)</p>`:''}<div class="gt hd" style="grid-template-columns:52px minmax(0,1fr) 60px 56px"><span>주</span><span>칼로리</span><span>단백질</span><span style="text-align:right">체중</span></div>`;
- for(let i=5;i>=0;i--){const a=new Date(mon);a.setDate(mon.getDate()-7*i);const end=new Date(a);end.setDate(a.getDate()+6);const es=ymd(end>now?now:end),as=ymd(a),z=dietAvg(Math.round((new Date(es+'T00:00:00')-a)/864e5)+1,es),wb=B.filter(b=>b.weight&&b.date>=as&&b.date<=ymd(end)).pop(),gg=dietGoal(es);
-  h+=`<div class="gt" style="grid-template-columns:52px minmax(0,1fr) 60px 56px"><span class="mut">${md(as)}</span><span>${z.days?`<b>${Math.round(z.kcal).toLocaleString()}</b>${gg&&gg.kcal?` <span class="${z.kcal>gg.kcal*1.05?'red':'mut'}" style="font-size:11px">/${Math.round(gg.kcal).toLocaleString()}</span>`:''} <span class="mut" style="font-size:11px">${z.days}일</span>`:'<span class="mut">—</span>'}</span><span>${z.days?Math.round(z.p)+'g':'—'}</span><span style="text-align:right">${wb?fmt(wb.weight):'—'}</span></div>`}
+function dietGrowth(){const rows=(S.diet&&S.diet.rows)||[];if(!rows.length&&!((S.diet&&S.diet.goals)||[]).length)return '';const now=new Date();now.setHours(0,0,0,0);const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));const B=bodySorted(),g=dietGoal(today()),yst=new Date(now.getTime()-864e5);
+ const G='grid-template-columns:62px minmax(0,1fr) 60px 56px';
+ let h=`<div class="sec" style="font-size:15px">식단 · 체중 <span class="lbl">주간 평균 · 기록한 날 기준 · 오늘 제외</span></div>${g?`<p class="note">현재 목표 ${g.kcal?Math.round(g.kcal).toLocaleString()+'kcal':''}${g.p?' · 단백질 '+Math.round(g.p)+'g':''}${g.memo?' · '+esc(g.memo):''} (${md(g.from)}~)</p>`:''}<div class="gt hd" style="${G}"><span>주</span><span>칼로리</span><span>단백질</span><span style="text-align:right">체중</span></div>`;
+ for(let i=5;i>=0;i--){const a=new Date(mon);a.setDate(mon.getDate()-7*i);const end=new Date(a);end.setDate(a.getDate()+6);const last=end>=now?yst:end,as=ymd(a),es=ymd(last),n=last<a?0:Math.round((last-a)/864e5)+1,z=n?dietAvg(n,es):{days:0},wb=B.filter(b=>b.weight&&b.date>=as&&b.date<=ymd(end)).pop(),gg=dietGoal(es);
+  const ds=[];for(let k=0;k<7;k++){const d=ymd(new Date(a.getTime()+k*864e5)),t=dietDay(d);if(t)ds.push([d,t])}
+  const row=`<span class="mut">${md(as)}주</span><span>${z.days?`<b>${Math.round(z.kcal).toLocaleString()}</b>${gg&&gg.kcal?` <span class="${z.kcal>gg.kcal*1.05?'red':'mut'}" style="font-size:11px">/${Math.round(gg.kcal).toLocaleString()}</span>`:''} <span class="mut" style="font-size:11px">${z.days}일</span>`:'<span class="mut">—</span>'}</span><span>${z.days?Math.round(z.p)+'g':'—'}</span><span style="text-align:right">${wb?fmt(wb.weight):'—'}</span>`;
+  if(!ds.length){h+=`<div class="gt" style="${G}">${row}</div>`;continue}
+  h+=`<details class="dwk"><summary class="gt" style="${G};list-style:none;cursor:pointer">${row}</summary><div style="padding:4px 0 8px;border-bottom:1px solid var(--line)">${ds.map(([d,t])=>{const gd=dietGoal(d),byM={};t.rows.forEach(r=>{const m=r.meal||'기타';(byM[m]=byM[m]||[]).push(r)});
+   return `<div style="padding:6px 0"><div class="row" style="gap:8px;font:600 13px var(--b)"><span style="width:62px">${md(d)} (${dow(d)})</span><span><b>${Math.round(t.kcal).toLocaleString()}</b>${gd&&gd.kcal?`<span class="${t.kcal>gd.kcal*1.05?'red':'mut'}" style="font-size:11px"> /${Math.round(gd.kcal).toLocaleString()}</span>`:''}kcal</span><span>단 ${Math.round(t.p)}g</span>${d===today()?'<span class="mut small">오늘 · 평균 제외</span>':''}</div>
+    <div class="small mut" style="margin:2px 0 0 70px;display:grid;gap:2px">${Object.entries(byM).map(([m,L])=>`<div><b style="color:var(--ink)">${esc(m)}</b> ${L.map(r=>`${esc(r.food)}${r.amt?' '+esc(r.amt):''} ${Math.round(r.kcal)}`).join(', ')}</div>`).join('')}</div></div>`}).join('')}</div></details>`}
  return h}
 async function claudePlans(){const y=String(new Date().getFullYear()),id=S.settings.sheetIds[y]||await sheetFor(y);
  const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent("'Claude 계획'!A1:F200")}`)).json(),v=r.values||[];if(v.length<2)return 0;
