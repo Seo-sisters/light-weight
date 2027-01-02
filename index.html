@@ -271,7 +271,8 @@ body.tmr .dock{bottom:calc(122px + var(--sb))}
 .sh .l{text-align:left;color:var(--mut)}.sh .r{text-align:right;color:var(--blue)}
 #modal{position:fixed;inset:0;z-index:30;background:rgba(23,34,52,.4);display:flex;align-items:center;justify-content:center;padding:20px}
 #modal[hidden]{display:none}
-.mbox{background:#fff;border-radius:6px;padding:20px 18px 16px;width:100%;max-width:360px}
+.mbox{background:#fff;border-radius:6px;padding:20px 18px 16px;width:100%;max-width:360px;max-height:calc(100dvh - 40px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.mbox .mq{position:sticky;top:-20px;background:#fff;padding:8px 0;z-index:1}
 .mbox h2{font:700 18px var(--h);text-align:center}
 .mbox p{font-size:14px;color:var(--mut);text-align:center;margin:8px 0 14px;white-space:pre-line;word-break:break-all}
 .mbox .row>*{flex:1}
@@ -301,7 +302,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.8.0', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.8.1', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -525,7 +526,8 @@ let modalOk=null;
 function confirmBox(title,msg,ok,fn,danger,pic){modalOk=fn;const m=$('#modal');m.hidden=false;
  m.innerHTML=`<div class="mbox"><h2>${esc(title)}</h2>${msg?`<p>${esc(msg)}</p>`:'<div style="height:12px"></div>'}<div class="row">${fn?'<button class="btn" data-act="mCancel">취소</button>':''}<button class="btn ${danger?'warn':'pri'}" data-act="mOk">${esc(ok)}</button></div></div>`}
 function menuBox(title,items){const m=$('#modal');m.hidden=false;modalOk=null;
- m.innerHTML=`<div class="mbox"><h2>${esc(title)}</h2><div style="height:12px"></div>${items.map(i=>`<button class="btn full ${i.danger?'warn':''}" style="margin-bottom:8px" ${i.attrs}>${esc(i.label)}</button>`).join('')}<button class="lnk g" style="width:100%" data-act="mCancel">닫기</button></div>`}
+ const many=items.length>8;
+ m.innerHTML=`<div class="mbox"><h2>${esc(title)}</h2>${many?`<div class="mq"><input class="in" placeholder="검색" aria-label="검색" oninput="const q=this.value.replace(/\s/g,'').toLowerCase();this.closest('.mbox').querySelectorAll('[data-mi]').forEach(b=>b.hidden=q&&!b.dataset.mi.includes(q))"></div>`:'<div style="height:12px"></div>'}${items.map(i=>`<button class="btn full ${i.danger?'warn':''}" style="margin-bottom:8px" data-mi="${esc(String(i.label).replace(/\s/g,'').toLowerCase())}" ${i.attrs}>${esc(i.label)}</button>`).join('')}<button class="lnk g" style="width:100%" data-act="mCancel">닫기</button></div>`}
 function closeModal(){$('#modal').hidden=true;$('#modal').innerHTML='';modalOk=null}
 const shHead=(title,l,r)=>`<div class="sh"><button class="l" data-act="${l?l[1]:'closeSheet'}">${l?l[0]:'닫기'}</button><h2>${esc(title)}</h2>${r?`<button class="r" data-act="${r[1]}" ${r[2]||''}>${r[0]}</button>`:'<span class="r"></span>'}</div>`;
 const dirtyN=()=>Object.keys(S.dirty||{}).length;
@@ -1687,7 +1689,7 @@ ${meetText(m)}`,url=(S.settings.claudeUrl||'').trim()||'https://claude.ai/new';t
  planMove(t){const id=t.dataset.sid,m=t.dataset.m;modalInput(m==='copy'?'계획 복사':'계획 옮기기',m==='copy'?'원래 계획은 그대로 두고 같은 계획을 하나 더 만들어요.':'',`<div class="acts" style="justify-content:center"><button class="btn sm" data-act="planTo" data-sid="${id}" data-m="${m}" data-d="0">오늘</button><button class="btn sm" data-act="planTo" data-sid="${id}" data-m="${m}" data-d="1">내일</button><button class="btn sm" data-act="planTo" data-sid="${id}" data-m="${m}" data-d="2">모레</button></div><div class="fld"><label class="lbl" for="mv_date">날짜 고르기</label><input type="date" class="in mono" id="mv_date" min="${today()}" value="${shiftDate(1)}"></div>`,m==='copy'?'복사':'옮기기',`data-act="planToDate" data-sid="${id}" data-m="${m}"`)},
  planTo(t){movePlan(t.dataset.sid,shiftDate(+t.dataset.d),t.dataset.m)},
  planToDate(t){movePlan(t.dataset.sid,$('#mv_date').value,t.dataset.m)},
- umPick(t){const p=sessOf(t.dataset.sid);if(!p)return;const u=p.unmatched[+t.dataset.i];menuBox(`"${u.name}" 대신`,S.exercises.filter(e=>!e.hidden&&(e.placeId===p.placeId||e.placeId==='general')).map(e=>({label:e.name,attrs:`data-act="umSet" data-sid="${p.id}" data-i="${t.dataset.i}" data-id="${e.id}"`})))},
+ umPick(t){const p=sessOf(t.dataset.sid);if(!p)return;const u=p.unmatched[+t.dataset.i];const nk=x=>x.replace(/\s/g,''),un=nk(u.name),sim=e=>{const n=nk(e.name);let c=0;for(const ch of new Set(un))if(n.includes(ch))c++;return c/Math.max(1,new Set(un).size)};menuBox(`"${u.name}" 대신`,S.exercises.filter(e=>!e.hidden&&(e.placeId===p.placeId||e.placeId==='general')).sort((a,b)=>sim(b)-sim(a)).map(e=>({label:e.name,attrs:`data-act="umSet" data-sid="${p.id}" data-i="${t.dataset.i}" data-id="${e.id}"`})))},
  umSet(t){closeModal();const p=sessOf(t.dataset.sid);if(!p)return;const i=+t.dataset.i,u=p.unmatched[i],ex=exOf(t.dataset.id);if(!u||!ex)return;const sets=parseSetsTxt(u.sets,ex);p.entries.push({id:uid(),exerciseId:ex.id,sets:sets.length?sets:[{id:uid(),w:'',r:'',tag:'work',done:false}]});p.unmatched.splice(i,1);save('plan');render()},
  umDel(t){const p=sessOf(t.dataset.sid);if(!p)return;p.unmatched.splice(+t.dataset.i,1);save('plan');render()},
  gM(t){gM=t.dataset.v;render()},
