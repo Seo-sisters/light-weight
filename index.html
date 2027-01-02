@@ -304,7 +304,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.9.1', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.10.0', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -1520,20 +1520,36 @@ function dietGrowth(){const rows=(S.diet&&S.diet.rows)||[];if(!rows.length&&!((S
    return `<div style="padding:6px 0"><div class="row" style="gap:8px;font:600 13px var(--b)"><span style="width:62px">${md(d)} (${dow(d)})</span><span><b>${Math.round(t.kcal).toLocaleString()}</b>${gd&&gd.kcal?`<span class="${t.kcal>gd.kcal*1.05?'red':'mut'}" style="font-size:11px"> /${Math.round(gd.kcal).toLocaleString()}</span>`:''}kcal</span><span>단 ${Math.round(t.p)}g</span>${d===today()?'<span class="mut small">오늘 · 평균 제외</span>':''}</div>
     <div class="small mut" style="margin:2px 0 0 70px;display:grid;gap:2px">${Object.entries(byM).map(([m,L])=>`<div><b style="color:var(--ink)">${esc(m)}</b> ${L.map(r=>`${esc(r.food)}${r.amt?' '+esc(r.amt):''} ${Math.round(r.kcal)}`).join(', ')}</div>`).join('')}</div></div>`}).join('')}</div></details>`}
  return h}
-async function claudePlans(){const y=String(new Date().getFullYear()),id=S.settings.sheetIds[y]||await sheetFor(y);
+/* Claude 계획: 골프 일정 분리 + 미연결 운동 다시 연결 */
+const exKey=x=>String(x||'').replace(/\s/g,'').toLowerCase().replace(/펙/g,'팩').replace(/덱/g,'덱');
+function golfType(name){const k=String(name||'').replace(/\s/g,'');if(/^(골프)?연습$|^골프연습장?$/.test(k))return k==='연습'?null:'연습';if(/^(골프)?스크린(골프)?$/.test(k))return'스크린';if(/^(골프)?라운딩$|^필드$/.test(k))return'라운딩';return null}
+function timeFrom(t){t=String(t||'');let m=t.match(/(\d{1,2})\s*:\s*(\d{2})/),h,mi;if(m){h=+m[1];mi=+m[2]}else{m=t.match(/(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?/);if(!m)return'';h=+m[1];mi=m[2]==='반'?30:m[3]?+m[3]:0}
+ if(/오후|저녁|밤/.test(t)&&h<12)h+=12;if(/오전|아침|새벽/.test(t)&&h===12)h=0;return h<24&&mi<60?`${pad(h)}:${pad(mi)}`:''}
+function addGolfPlan(date,type,place,memo){S.golfPlans=S.golfPlans||[];const time=timeFrom(memo),ex=S.golfPlans.find(g=>g.date===date&&g.type===type);
+ if(ex){if(!ex.time&&time)ex.time=time;if(!ex.place&&place)ex.place=place;if(!ex.memo&&memo)ex.memo=memo;return 0}
+ if(golfOn(date).some(r=>r.type===type))return 0;S.golfPlans.push({id:uid(),date,type,time,place:place||'',memo:memo||'',src:'claude'});return 1}
+function findEx(name,placeId){const k=exKey(name);if(!k)return null;const L=S.exercises.filter(e=>!e.hidden);return L.find(e=>e.placeId===placeId&&e.name===name)||L.find(e=>e.placeId==='general'&&e.name===name)||L.find(e=>e.placeId===placeId&&exKey(e.name)===k)||L.find(e=>exKey(e.name)===k)}
+function planFix(){let ch=0;for(const p of (S.plans||[]).slice()){if(!(p.unmatched||[]).length)continue;const keep=[];
+  for(const u of p.unmatched){const gt=golfType(u.name);if(gt){addGolfPlan(p.date,gt,'',[u.sets,p.memo].filter(Boolean).join(' / '));ch++;continue}
+   const ex=findEx(u.name,p.placeId);if(ex){const sets=parseSetsTxt(u.sets,ex);const en={id:uid(),exerciseId:ex.id,sets:sets.length?sets:[{id:uid(),w:'',r:'',tag:'work',done:false}]};if(ex.type==='cardio'){en.sets=[];en.cardio={min:'',dist:'',kcal:'',hrAvg:'',hrMax:'',segs:[]}}p.entries.push(en);ch++;continue}keep.push(u)}
+  p.unmatched=keep;if(!p.entries.length&&!keep.length){S.plans=S.plans.filter(x=>x!==p);ch++}}
+ if(ch)save('plan');return ch}
+async function claudePlans(){planFix();const y=String(new Date().getFullYear()),id=S.settings.sheetIds[y]||await sheetFor(y);
  const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent("'Claude 계획'!A1:F200")}`)).json(),v=r.values||[];if(v.length<2)return 0;
  const h=v[0],I=n=>h.findIndex(x=>String(x).trim()===n),ci={d:I('날짜'),p:I('장소'),e:I('운동'),s:I('세트'),m:I('메모'),st:I('상태')};if(ci.d<0||ci.e<0)return 0;
- const groups=new Map(),upd=[];
+ const groups=new Map(),upd=[];let gAdd=0;
  v.slice(1).forEach((row,i)=>{const st=String(row[ci.st]??'').trim();if(st&&st!=='신규')return;const d=String(row[ci.d]||'').trim().replace(/\./g,'-').replace(/\s/g,'');if(!/^\d{4}-\d{1,2}-\d{1,2}$/.test(d))return;const ds=d.split('-').map((x,j)=>j?pad(+x):x).join('-');
-  const pn=String(row[ci.p]||'').trim(),key=ds+'|'+pn;if(!groups.has(key))groups.set(key,{ds,pn,rows:[]});groups.get(key).rows.push({e:String(row[ci.e]||'').trim(),s:String(row[ci.s]||''),m:ci.m>=0?String(row[ci.m]||''):'',i:i+2})});
+  const pn=String(row[ci.p]||'').trim(),en=String(row[ci.e]||'').trim(),gt=golfType(en),mm=ci.m>=0?String(row[ci.m]||'').trim():'';
+  if(gt){gAdd+=addGolfPlan(ds,gt,pn,mm);upd.push(i+2);return}
+  const key=ds+'|'+pn;if(!groups.has(key))groups.set(key,{ds,pn,rows:[]});groups.get(key).rows.push({e:String(row[ci.e]||'').trim(),s:String(row[ci.s]||''),m:ci.m>=0?String(row[ci.m]||''):'',i:i+2})});
  let n=0;for(const g of groups.values()){const pl=S.places.find(p=>p.name===g.pn)||S.places.find(p=>g.pn&&(p.name.includes(g.pn)||g.pn.includes(p.name)))||curPlace();
   const p={id:uid(),plan:true,src:'claude',date:g.ds,placeId:pl.id,entries:[],memo:[...new Set(g.rows.map(x=>x.m).filter(Boolean))].join(' / '),unmatched:[]};
-  for(const x of g.rows){const ex=S.exercises.find(e=>!e.hidden&&e.placeId===pl.id&&e.name===x.e)||S.exercises.find(e=>!e.hidden&&e.placeId==='general'&&e.name===x.e)||S.exercises.find(e=>!e.hidden&&e.name.replace(/\s/g,'')===x.e.replace(/\s/g,''));
+  for(const x of g.rows){const ex=findEx(x.e,pl.id);
    if(!ex){if(x.e)p.unmatched.push({name:x.e,sets:x.s});upd.push(x.i);continue}
    const sets=parseSetsTxt(x.s,ex);const en={id:uid(),exerciseId:ex.id,sets:sets.length?sets:[{id:uid(),w:'',r:'',tag:'work',done:false}]};if(ex.type==='cardio'){en.sets=[];en.cardio={min:'',dist:'',kcal:'',hrAvg:'',hrMax:'',segs:[]}}p.entries.push(en);upd.push(x.i)}
   S.plans.push(p);n++}
  if(upd.length)await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:upd.map(i=>({range:`'Claude 계획'!${String.fromCharCode(65+(ci.st>=0?ci.st:5))}${i}`,values:[['등록됨']]}))})});
- if(n){save('plan');toast(`Claude 계획 ${n}개를 달력에 넣었어요`)}return n}
+ if(gAdd)save('golf');if(n||gAdd){save('plan');toast(`Claude 계획을 달력에 넣었어요${n?` · 운동 ${n}`:''}${gAdd?` · 골프 ${gAdd}`:''}`)}return n+gAdd}
 async function driveRestore(){const f=await driveFind();if(!f)throw new Error('드라이브에 백업 파일이 없어요');const r=await dFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`);return{txt:await r.text(),mod:f.modifiedTime}}
 
 /* ---------- 동작 ---------- */
@@ -1906,9 +1922,10 @@ $('#phIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[
 $('#fileIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>applyImport(String(r.result));r.readAsText(f)});
 if('serviceWorker' in navigator)try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 S=loadData();
+if(MODE!=='view')try{planFix()}catch(e){}
 if(S.activeId)view='today';
 if(S.settings.gClientId)loadGis().catch(()=>{});
-window.__wlog={driveToken:()=>driveToken(),dietFetch:()=>dietFetch(),get S(){return S},ACT,render,dayText,summaryText,csvText};
+window.__wlog={driveToken:()=>driveToken(),dietFetch:()=>dietFetch(),claudePlans:()=>claudePlans(),get S(){return S},ACT,render,dayText,summaryText,csvText};
 render();requestWake();
 (()=>{const h=location.hash;if(!/access_token=|error=/.test(h))return;const q=new URLSearchParams(h.slice(1));history.replaceState(null,'',location.pathname+location.search);
  if(q.get('error')){toast('구글 로그인 실패: '+q.get('error'));return}
