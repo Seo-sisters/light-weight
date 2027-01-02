@@ -302,7 +302,7 @@ details.adv summary .s{font:500 12px var(--b);color:var(--mut);margin-left:8px}
 <script>
 {
 'use strict';
-const APP_VER='4.8.1', DATA_VER=4, KEY='wlog.data';
+const APP_VER='4.9.0', DATA_VER=4, KEY='wlog.data';
 const PARTS=['가슴','등','어깨','하체','팔','코어','기타','유산소'];
 const PCODE={'가슴':'가','등':'등','어깨':'어','하체':'하','팔':'팔','코어':'코','기타':'기','유산소':'유'};
 const PCLR={'가슴':'#B3261E','등':'#1F6F69','어깨':'#A35A00','하체':'#1E4FB0','팔':'#5B3DB5','코어':'#7A5B00','기타':'#4B5563','유산소':'#A23266','골프':'#1E7A44'};
@@ -1362,6 +1362,7 @@ async function photoSync(){const {up,del}=pendingPhotos();if(!up.length&&!del.le
 async function photoPull(){let n=0;for(const[k,id]of Object.entries(S.photoSync||{})){if(await phGet(k))continue;try{const b=await(await dFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).blob();const v=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(b)});await phPut(k,v);n++}catch(e){}}return n}
 async function driveBackup(force){const f=await driveFind();
  if(f&&S.settings.driveMod&&f.modifiedTime>S.settings.driveMod&&!force){const e=new Error('다른 기기에서 더 최근에 동기화했어요');e.newer=true;throw e}
+ try{await dietFetch()}catch(e){}
  const pend=pendingPhotos(),changed=dirtyN()||!S.settings.lastDrive||!f||force;
  if(pend.up.length||pend.del.length)await photoSync();
  if(changed||pend.up.length||pend.del.length){const b='wlog'+Date.now(),snap=Object.assign({},S,{dirty:{}});
@@ -1370,7 +1371,6 @@ async function driveBackup(force){const f=await driveFind();
   if(r.modifiedTime)S.settings.driveMod=r.modifiedTime;if(r.parents&&r.parents[0])S.settings.driveParent=r.parents[0]}
  try{await golfFetch()}catch(e){S.golfErr=e.message}
  let cp=0;try{cp=await claudePlans()}catch(e){}
- try{await dietFetch()}catch(e){}
  if(changed){try{await sheetSync()}catch(e){S.settings.lastDrive=S.settings.lastDrive||new Date().toISOString();save();throw new Error('드라이브 저장은 됐지만 시트 기록에 실패했어요: '+e.message)}}
  S.settings.lastDrive=new Date().toISOString();S.dirty={};save();return{changed,cp}}
 /* ---------- 연도별 시트 ---------- */
@@ -1387,6 +1387,16 @@ async function sheetFor(year){const ids=S.settings.sheetIds;if(ids[year]){try{re
  if(f.files&&f.files[0]){ids[year]=f.files[0].id;return ensureTabs(ids[year])}
  const r=await(await dFetch('https://sheets.googleapis.com/v4/spreadsheets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({properties:{title:name,locale:'ko_KR'},sheets:SHEET_TABS.map((t,i)=>({properties:{title:t,index:i,gridProperties:{frozenRowCount:1}}}))})})).json();
  ids[year]=r.spreadsheetId;await placeIn(r.spreadsheetId);try{await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${r.spreadsheetId}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:Object.entries(KEEP_TABS).map(([t,h])=>({range:`'${t}'!A1`,values:[h]}))})})}catch(e){}return ids[year]}
+async function sheetFind(year){const ids=S.settings.sheetIds;if(ids[year])return ids[year];
+ const q=encodeURIComponent(`name='운동기록 ${year}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`);
+ const f=await(await dFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();if(f.files&&f.files[0]){ids[year]=f.files[0].id;return ids[year]}return null}
+async function readTabs(id,tabs){const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets.properties.title`)).json(),have=(r.sheets||[]).map(x=>x.properties.title),use=tabs.filter(t=>have.includes(t[0]));const out={};
+ if(!use.length)return out;const v=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${use.map(t=>'ranges='+encodeURIComponent(`'${t[0]}'!${t[1]}`)).join('&')}`)).json();
+ (v.valueRanges||[]).forEach((x,i)=>out[use[i][0]]=x.values||[]);return out}
+/* 날짜 기록 합치기: 그 날짜의 연도 시트에 같은 날 기록이 있으면 그것만, 없으면 다른 시트 기록 사용 */
+function mergeYears(parts){const own={};parts.forEach(pt=>{own[pt.y]=new Set(pt.rows.filter(r=>r.date.slice(0,4)===pt.y).map(r=>r.date))});
+ const out=[];parts.forEach(pt=>pt.rows.forEach((r,i)=>{const ry=r.date.slice(0,4);if(ry===pt.y||!own[ry]||!own[ry].has(r.date))out.push({r,k:r.date,o:ry===pt.y?0:1,i})}));
+ return out.sort((a,b)=>a.k.localeCompare(b.k)||a.o-b.o||a.i-b.i).map(x=>x.r)}
 function sessRow(s){const pl=placeOf(s.placeId),st=sessStatsT(s),t0=s.t0||s.startAt,caf=(s.pre&&s.pre.items||[]).reduce((a,x)=>a+(+x.caf||0),0);
  return[s.date,dow(s.date),roundNo(s)||'',pl?pl.name:'',hm(t0),s.t1?hm(s.t1):'',s.t1&&t0?Math.round((s.t1-t0)/60000):'',preStr(s),caf||'',st.n,st.sets,sessPRs(s),golfOn(s.date).map(golfStr).join(' / '),dayText(s)]}
 function planRows(){const td=today(),R=[];
@@ -1416,15 +1426,15 @@ function summaryRows(){const lim=ymd(new Date(Date.now()-60*864e5)),ss=S.session
  const evL=(S.events||[]).filter(e=>(e.to||e.from)>=lim).sort((a,b)=>a.from.localeCompare(b.from));if(evL.length){R.push([],['최근·예정 이벤트','종류','종료','메모']);evL.forEach(e=>R.push([e.from,(EVT[e.type]||EVT.etc)[0],e.to||'',e.memo||'']))}
  R.push([],['부위','마지막 운동일','경과일']);const last={};for(const s of S.sessions)for(const pt of dayParts(s.date))if(!last[pt]||s.date>last[pt])last[pt]=s.date;
  const td=new Date(today()+'T00:00:00');PARTS.filter(p=>last[p]).forEach(p=>R.push([p,last[p],Math.round((td-new Date(last[p]+'T00:00:00'))/864e5)]));return R}
-async function sheetSync(){const years=new Set([String(new Date().getFullYear())]),keys=Object.keys(S.dirty||{});
+async function sheetSync(){const years=new Set([String(new Date().getFullYear())]),keys=Object.keys(S.dirty||{});if(keys.includes('body')||!S.settings.lastSheet)bodySorted().forEach(b=>b.date&&years.add(b.date.slice(0,4)));
  const all=keys.some(k=>!sessOf(k)&&!['meet','plan','golf','cfg','goal','parts','ev','body','pl','diet','cond'].includes(k));keys.forEach(k=>{const s=S.sessions.find(x=>x.id===k);if(s)years.add(s.date.slice(0,4))});if(all||!S.settings.lastSheet)S.sessions.forEach(s=>years.add(s.date.slice(0,4)));
  const lim=ymd(new Date(Date.now()-60*864e5)),done=S.sessions.filter(s=>s.id!==S.activeId);
  const recent=done.filter(s=>s.date>=lim).sort((a,b)=>cmpSess(b,a)).map(sessRow),H1=['날짜','요일','회차','장소','시작','종료','운동분','섭취','카페인mg','운동수','본세트수','기준갱신','골프','운동 기록'];
  const HS=['날짜','장소','운동','부위','구분','세트','무게kg','횟수','RPE','느낌','휴식초','e1RM','유산소분','거리km','칼로리','평균심박'];
  for(const y of years){const id=await sheetFor(y),ys=done.filter(s=>s.date.slice(0,4)===y).sort(cmpSess),cur=y===String(new Date().getFullYear());
-  await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchClear`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ranges:cur?SHEET_TABS.filter(t=>!KEEP_TABS[t]):['세션','세트']})});
-  const data=[{range:"'세션'!A1",values:[H1,...ys.map(sessRow)]},{range:"'세트'!A1",values:[HS,...setRows(ys)]}];
-  if(cur)data.push({range:"'최근'!A1",values:[H1,...recent]},{range:"'요약'!A1",values:summaryRows()},{range:"'계획'!A1",values:planRows()},{range:"'대회'!A1",values:[['날짜','이름','장소','종목','1차','2차','3차','최고','합계'],...(S.meets||[]).filter(m=>m.status==='done').sort((a,b)=>a.date.localeCompare(b.date)).flatMap(m=>{const t=meetTot(m);return m.lifts.map((k,i)=>[m.date,m.name||'1RM 측정',(placeOf(m.placeId)||{}).name||'',LIFTS[k],...[0,1,2].map(j=>{const x=(m.res[k]||[])[j];return x?`${fmt(x.w)}${x.ok?'○':'×'}`:''}),t.best[k]||'',i===0?t.total:''])})]},{range:"'보충제 목록'!A1",values:[['이름','카페인mg'],...S.settings.supps.map(x=>[x.name,+x.caf||0])]},{range:"'체성분'!A1",values:[['날짜','체중kg','골격근량kg','체지방률%','메모','상체사진','하체사진'],...bodySorted().map(b=>[b.date,b.weight,b.muscle,b.fat,b.memo||'',b.up?'있음':'',b.low?'있음':''])]});
+  await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchClear`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ranges:cur?SHEET_TABS.filter(t=>!KEEP_TABS[t]):['세션','세트','체성분']})});
+  const data=[{range:"'세션'!A1",values:[H1,...ys.map(sessRow)]},{range:"'세트'!A1",values:[HS,...setRows(ys)]},{range:"'체성분'!A1",values:[['날짜','체중kg','골격근량kg','체지방률%','메모','상체사진','하체사진'],...bodySorted().filter(b=>String(b.date||'').slice(0,4)===y).map(b=>[b.date,b.weight,b.muscle,b.fat,b.memo||'',b.up?'있음':'',b.low?'있음':''])]}];
+  if(cur)data.push({range:"'최근'!A1",values:[H1,...recent]},{range:"'요약'!A1",values:summaryRows()},{range:"'계획'!A1",values:planRows()},{range:"'대회'!A1",values:[['날짜','이름','장소','종목','1차','2차','3차','최고','합계'],...(S.meets||[]).filter(m=>m.status==='done').sort((a,b)=>a.date.localeCompare(b.date)).flatMap(m=>{const t=meetTot(m);return m.lifts.map((k,i)=>[m.date,m.name||'1RM 측정',(placeOf(m.placeId)||{}).name||'',LIFTS[k],...[0,1,2].map(j=>{const x=(m.res[k]||[])[j];return x?`${fmt(x.w)}${x.ok?'○':'×'}`:''}),t.best[k]||'',i===0?t.total:''])})]},{range:"'보충제 목록'!A1",values:[['이름','카페인mg'],...S.settings.supps.map(x=>[x.name,+x.caf||0])]});
   await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data})})}
  S.settings.lastSheet=new Date().toISOString()}
 function modTs(t){const n=String(t||'').match(/\d+/g);if(!n||n.length<3)return 0;let[y,mo,d,h=0,mi=0,se=0]=n.map(Number);if(/오후|pm/i.test(t)&&h<12)h+=12;if(/오전|am/i.test(t)&&h===12)h=0;return new Date(y,mo-1,d,h,mi,se).getTime()||0}
@@ -1445,21 +1455,29 @@ function parseSetsTxt(t,ex){return String(t||'').split(/[,/]/).map(x=>x.trim()).
  const m=x.replace(/\s/g,'').match(/^([+-]?\d+(?:\.\d+)?)(?:kg)?[x×X*](\d+)/);if(m)return{id:uid(),w:+m[1],r:+m[2],tag,restT:'',done:false};const r=x.match(/(\d+)\s*회/);if(r)return{id:uid(),w:'',r:+r[1],tag,restT:'',done:false};return null}).filter(Boolean)}
 function numv(x){const v=parseFloat(String(x??'').replace(/[^0-9.\-]/g,''));return isNaN(v)?0:v}
 function normDate(x){const d=String(x||'').trim().replace(/[./]/g,'-').replace(/\s/g,'').replace(/-$/,'');const m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''}
-async function condPush(id){const P=S.condPend||[];if(!P.length)return;const sl=P.filter(x=>x.tab==='sleep').map(x=>x.row),lg=P.filter(x=>x.tab==='log').map(x=>x.row);
+async function condPush(){const P0=S.condPend||[];if(!P0.length)return;const cy=String(new Date().getFullYear()),byY={};
+ P0.forEach(x=>{const y=/^\d{4}-/.test(x.row.date||'')?x.row.date.slice(0,4):cy;(byY[y]=byY[y]||[]).push(x)});
+ for(const[y,P]of Object.entries(byY)){const id=await sheetFor(y);await condPushTo(id,P);S.condPend=(S.condPend||[]).filter(x=>!P.includes(x));save()}}
+async function condPushTo(id,P){const sl=P.filter(x=>x.tab==='sleep').map(x=>x.row),lg=P.filter(x=>x.tab==='log').map(x=>x.row);
  const ap=async(tab,vals)=>{if(!vals.length)return;await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(`'${tab}'!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({values:vals})})};
- await ap('수면',sl.map(r=>[r.date,r.bed,r.wake,r.hrs,r.state,r.score,r.memo,r.id]));await ap('컨디션 기록',lg.map(r=>[r.date,r.time,r.kind,r.what,r.amt,r.memo,r.id]));
- S.condPend=[];save()}
-async function dietFetch(){const y=String(new Date().getFullYear()),id=S.settings.sheetIds[y]||await sheetFor(y);
- await ensureTabs(id);await condPush(id);const r=await(await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?ranges=${encodeURIComponent("'식단'!A1:L3000")}&ranges=${encodeURIComponent("'목표'!A1:F300")}&ranges=${encodeURIComponent("'자주 먹는 음식'!A1:H500")}&ranges=${encodeURIComponent("'수면'!A1:H2000")}&ranges=${encodeURIComponent("'컨디션 기록'!A1:G5000")}`)).json(),vr=r.valueRanges||[];
- const dh=(vr[0]&&vr[0].values&&vr[0].values[0])||[];if(dh.length&&!dh.some(x=>String(x).trim()==='카페인mg')){try{await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:[{range:`'식단'!${String.fromCharCode(65+dh.length)}1`,values:[['카페인mg']]}]})})}catch(e){}}
- const pr=(v,map)=>{if(!v||v.length<2)return[];const h=v[0];return v.slice(1).map(row=>{const o={};for(const k in map){const i=idxOf(h,map[k]);o[k]=i>=0?String(row[i]??'').trim():''}return o})};
+ await ap('수면',sl.map(r=>[r.date,r.bed,r.wake,r.hrs,r.state,r.score,r.memo,r.id]));await ap('컨디션 기록',lg.map(r=>[r.date,r.time,r.kind,r.what,r.amt,r.memo,r.id]))}
+async function dietFetch(){const y=String(new Date().getFullYear()),py=String(+y-1),view=isView(),id=view?await sheetFind(y):await sheetFor(y);
+ if(!view)await condPush();const TABS=[['식단','A1:L3000'],['목표','A1:F300'],['자주 먹는 음식','A1:H500'],['수면','A1:H2000'],['컨디션 기록','A1:G5000']];
+ const srcs=[{y,t:id?await readTabs(id,TABS):{}}];try{const pid=await sheetFind(py);if(pid&&pid!==id)srcs.unshift({y:py,t:await readTabs(pid,TABS)})}catch(e){}
+ const cur=srcs[srcs.length-1].t,vr=TABS.map(t=>({values:cur[t[0]]||[]}));
+ const dh=(vr[0]&&vr[0].values&&vr[0].values[0])||[];if(!view&&id&&dh.length&&!dh.some(x=>String(x).trim()==='카페인mg')){try{await dFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:[{range:`'식단'!${String.fromCharCode(65+dh.length)}1`,values:[['카페인mg']]}]})})}catch(e){}}
+ const pr0=(v,map)=>{if(!v||v.length<2)return[];const h=v[0];return v.slice(1).filter(row=>Array.isArray(row)&&row.some(c=>String(c??'').trim())).map(row=>{const o={};for(const k in map){const i=idxOf(h,map[k]);o[k]=i>=0?String(row[i]??'').trim():''}return o})};
+ const TI={'식단':0,'목표':1,'자주 먹는 음식':2,'수면':3,'컨디션 기록':4},pr=(v,map)=>{const ti=vr.findIndex(x=>x&&x.values===v);if(ti<0)return pr0(v,map);const tab=TABS[ti][0];return srcs.flatMap(sc=>pr0(sc.t[tab],map).map(o=>(o._y=sc.y,o)))};
+ const byDate=L=>mergeYears(srcs.map(sc=>({y:sc.y,rows:L.filter(o=>o._y===sc.y)})));
  const rows=pr(vr[0]&&vr[0].values,{date:'날짜',meal:'끼니',food:'음식',amt:'양',kcal:'칼로리',c:'탄수g',p:'단백질g',f:'지방g',memo:'메모',caf:'카페인mg'}).map(o=>({...o,date:normDate(o.date),kcal:numv(o.kcal),c:numv(o.c),p:numv(o.p),f:numv(o.f),caf:numv(o.caf)})).filter(o=>o.date&&(o.food||o.kcal));
- const goals=pr(vr[1]&&vr[1].values,{from:'시작일',kcal:'칼로리',p:'단백질g',c:'탄수g',f:'지방g',memo:'메모'}).map(o=>({...o,from:normDate(o.from),kcal:numv(o.kcal),p:numv(o.p),c:numv(o.c),f:numv(o.f)})).filter(o=>o.from).sort((a,b)=>a.from.localeCompare(b.from));
- const foods=pr(vr[2]&&vr[2].values,{name:'음식명',alias:'별칭',base:'기준량',kcal:'칼로리',c:'탄수g',p:'단백질g',f:'지방g',memo:'메모'}).filter(o=>o.name);
- S.diet={rows,goals,foods,at:new Date().toISOString()};
+ const rowsM=byDate(rows);
+ const goals=pr(vr[1]&&vr[1].values,{from:'시작일',kcal:'칼로리',p:'단백질g',c:'탄수g',f:'지방g',memo:'메모'}).map(o=>({...o,from:normDate(o.from),kcal:numv(o.kcal),p:numv(o.p),c:numv(o.c),f:numv(o.f)})).filter(o=>o.from);
+ const gSeen=new Map();goals.forEach(g=>{const k=g.from;if(!gSeen.has(k)||g._y===y)gSeen.set(k,g)});const goalsM=[...gSeen.values()].sort((a,b)=>a.from.localeCompare(b.from));
+ const fm=new Map();pr(vr[2]&&vr[2].values,{name:'음식명',alias:'별칭',base:'기준량',kcal:'칼로리',c:'탄수g',p:'단백질g',f:'지방g',memo:'메모'}).filter(o=>o.name).forEach(o=>{const k=o.name.replace(/\s/g,'');if(!fm.has(k)||o._y===y)fm.set(k,o)});const foods=[...fm.values()];
+ S.diet={rows:rowsM,goals:goalsM,foods,at:new Date().toISOString()};
  const sl=pr(vr[3]&&vr[3].values,{date:'날짜',bed:'취침',wake:'기상',hrs:'수면시간',state:'상태',score:'만족도',memo:'메모',id:'ID'}).map(o=>({...o,date:normDate(o.date)})).filter(o=>o.date);
  const lg=pr(vr[4]&&vr[4].values,{date:'날짜',time:'시각',kind:'종류',what:'내용',amt:'양',memo:'메모',id:'ID'}).map(o=>({...o,date:normDate(o.date)})).filter(o=>o.date&&(o.kind||o.what));
- S.cond={sleep:sl,logs:lg,at:new Date().toISOString()};MEMO.clear();DV++;save()}
+ S.cond={sleep:byDate(sl),logs:byDate(lg),at:new Date().toISOString()};MEMO.clear();DV++;save()}
 const MEALS=['아침','점심','저녁','간식','보충제'];
 /* ---------- 컨디션 (수면·카페인·음주) ---------- */
 function condAll(){return memo('condAll',()=>{const c=S.cond||{sleep:[],logs:[]},P=S.condPend||[],ids=new Set();const sleep=[],logs=[];
@@ -1529,7 +1547,7 @@ function applyImport(txt,mod,quiet,after){let d;try{d=JSON.parse(txt)}catch(e){t
  if(!d||!Array.isArray(d.exercises)||!Array.isArray(d.sessions)){toast('운동기록 백업이 아니에요');return}
  const go=()=>{const keep={gClientId:S.settings.gClientId,lastDrive:S.settings.lastDrive,gRedirect:S.settings.gRedirect,claudeUrl:S.settings.claudeUrl};S=migrate(d);MEMO.clear();DV++;
   for(const k in keep)if(!S.settings[k]&&keep[k])S.settings[k]=keep[k];if(mod){S.settings.driveMod=mod;S.settings.lastPull=new Date().toISOString()}S.dirty={};save();sheetFn=null;render();
-  if(mod)photoPull().then(n=>{if(n)render()}).catch(()=>{});toast(quiet?'최신 기록을 불러왔어요':'불러왔어요');after&&after()};
+  if(mod)photoPull().then(n=>{if(n)render()}).catch(()=>{});if(mod&&isView())dietFetch().then(()=>render()).catch(()=>{});toast(quiet?'최신 기록을 불러왔어요':'불러왔어요');after&&after()};
  if(quiet)go();else confirmBox('백업을 불러올까요?',`운동 ${d.exercises.length}개, 기록 ${d.sessions.length}개로 지금 데이터를 바꿉니다.`,'불러오기',go)}
 function modalInput(title,msg,html,ok,act){const m=$('#modal');m.hidden=false;modalOk=null;m.innerHTML=`<div class="mbox"><h2>${esc(title)}</h2>${msg?`<p>${esc(msg)}</p>`:''}${html}<div class="row" style="margin-top:14px"><button class="btn" data-act="mCancel">취소</button><button class="btn pri" ${act}>${esc(ok)}</button></div></div>`}
 function shiftDate(n){return ymd(new Date(Date.now()+n*864e5))}
@@ -1882,7 +1900,7 @@ if('serviceWorker' in navigator)try{navigator.serviceWorker.register('sw.js').ca
 S=loadData();
 if(S.activeId)view='today';
 if(S.settings.gClientId)loadGis().catch(()=>{});
-window.__wlog={driveToken:()=>driveToken(),get S(){return S},ACT,render,dayText,summaryText,csvText};
+window.__wlog={driveToken:()=>driveToken(),dietFetch:()=>dietFetch(),get S(){return S},ACT,render,dayText,summaryText,csvText};
 render();requestWake();
 (()=>{const h=location.hash;if(!/access_token=|error=/.test(h))return;const q=new URLSearchParams(h.slice(1));history.replaceState(null,'',location.pathname+location.search);
  if(q.get('error')){toast('구글 로그인 실패: '+q.get('error'));return}
